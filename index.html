@@ -1856,7 +1856,7 @@ const tleft=()=>G&&G.dl?Math.max(0,Math.ceil((G.dl-Date.now())/1000)):TLIM;
 setInterval(()=>{if(scr!=='game'||!G||G.over||PAUSE)return;const el=document.getElementById('tm');
 if(G.t!==0||busy||G.guide){if(el){el.textContent='⏱ --';el.className=''}return}
 const s=tleft();if(el){el.textContent='⏱ '+s+'s';el.className=s<=10?'lo':''}
-if(s<=0&&!(G.online&&!G.host)){G.over='lose';G.log='Tempo esgotado!';if(!G.snd){G.snd=1;endStats();sfxEnd(false)}sel=pend=null;render()}},250);
+if(s<=0&&G.online){if(G.host)netMyTimeout();return}if(s<=0){G.over='lose';G.log='Tempo esgotado!';if(!G.snd){G.snd=1;endStats();sfxEnd(false)}sel=pend=null;render()}},250);
 document.addEventListener('click',ev=>{ac();const el=ev.target.closest('[data-k]');if(el)act(el.dataset.k,+el.dataset.i)});
 render();
 </script>
@@ -1935,7 +1935,7 @@ document.addEventListener('fullscreenchange',()=>{setTimeout(()=>{try{window.dis
 </script>
 <script>
 /* ===== Guarda Guardião/baralho/arena + versão ===== */
-const MR_VER='2026.12.05-a';
+const MR_VER='2026.12.05-b';
 function selSave(){try{PF.chr=CHR;PF.del=DEL;PF.arn=ARN;pfSave()}catch(e){}}
 function selLoad(src){try{const p=src||PF;if(p.chr&&CHS[p.chr])CHR=p.chr;if(p.del&&DNK.includes(p.del))DEL=p.del;else if(p.chr&&CHS[p.chr])DEL=CHS[CHR].el;if(typeof p.arn==='number')ARN=p.arn;DK=loadDeck()}catch(e){}}
 selLoad();try{render()}catch(e){}
@@ -2055,7 +2055,7 @@ function bcJoin(name,meta,on){const bc=new BroadcastChannel('mrt-'+name),peers={
  return Promise.resolve({send:(e,d)=>bc.postMessage({e,d,f:NET.id}),track:m=>{M=m;beat()},leave:()=>{clearInterval(iv);try{bc.postMessage({p:1,bye:1,id:NET.id});bc.close()}catch(e){}}})}
 async function netJoin(name,meta,on){if(NETT)return bcJoin(name,meta,on);
  await netLib();
- if(!NET.sb)NET.sb=window.supabase.createClient(SB.url,SB.key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+ if(!NET.sb)NET.sb=window.supabase.createClient(SB.url,SB.key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},realtime:{params:{eventsPerSecond:40}}});
  const ch=NET.sb.channel('mr5-'+name,{config:{broadcast:{self:false},presence:{key:NET.id}}});
  ch.on('broadcast',{event:'m'},({payload})=>{try{on.msg(payload.e,payload.d,payload.f)}catch(e){console.error(e)}});
  ch.on('presence',{event:'sync'},()=>{const st=ch.presenceState(),L=[];Object.keys(st).forEach(k=>{const x=st[k]&&st[k][0];if(x&&x.id&&x.id!==NET.id)L.push(x)});on.peers(L)});
@@ -2079,7 +2079,7 @@ function onlLobbyPeers(L){if(NET.st!=='q'||!NET.lob)return;
  NET.lob.track({id:NET.id,nick:myNick(),v:MR_VER,t:NET.t0,with:o.id});onlRoom('q-'+a+'-'+b,NET.id===a,o.id)}
 async function onlCreate(){if(!netDeckOk())return;netLeave();NET.code=String(1000+Math.floor(Math.random()*9000));onlRoom('c-'+NET.code,1,null)}
 async function onlJoin(){if(!netDeckOk())return;const el=document.getElementById('onlcode');const c=(el&&el.value||'').replace(/\D/g,'');
- if(c.length!==4){NET.msg='Digite o código de 4 números da sala.';return render()}netLeave();NET.code=c;onlRoom('c-'+c,0,null)}
+ if(c.length!==4){NET.msg='Digite o código de 4 números da sala.';return render()}netLeave();NET.code=c;NET.cv='';onlRoom('c-'+c,0,null)}
 async function onlRoom(name,host,expect){NET.st='room';NET.host=host;NET.peer=null;NET.started=0;NET.expect=expect;
  NET.msg=host?(NET.code?'Sala criada! Passe o código para seu amigo.':'Adversário encontrado! Conectando...'):'Entrando na sala...';render();
  try{NET.room=await netJoin(name,{id:NET.id,nick:myNick(),v:MR_VER},{msg:netMsg,peers:()=>{}})}
@@ -2108,9 +2108,14 @@ function netWin(why){if(!G||!G.online||G.over)return;G.over='win';G.log=why;G.wh
 function netTimers(){NET.seen=Date.now();
  NET.tm.push(setInterval(()=>{if(!G||!G.online||!NET.room)return;
   if(NET.host)netSync(true);else NET.room.send('pg',{});
-  if(!G.over&&Date.now()-NET.seen>25000)netWin('O adversário desconectou.')},3000));
+  if(!G.over&&Date.now()-NET.seen>45000)netWin('O adversário desconectou.')},3000));
  NET.tm.push(setInterval(()=>{if(!G||!G.online||!G.host||G.over||PAUSE)return;
-  if(G.t===1&&G.dl1&&Date.now()>G.dl1){G.over='win';G.log=G.oN+': tempo esgotado!';G.why='Tempo esgotado!';if(!G.snd){G.snd=1;endStats();try{sfxEnd(true)}catch(e){}}sel=pend=null;render();netSync(true)}},500))}
+  if(G.t===1&&G.dl1&&Date.now()>G.dl1){G.to1=(G.to1||0)+1;
+   if(G.to1>=3){G.over='win';G.log=G.oN+' ficou ausente.';G.why=G.oN+' ficou ausente (3 tempos esgotados).';if(!G.snd){G.snd=1;endStats();try{sfxEnd(true)}catch(e){}}sel=pend=null;render();return netSync(true)}
+   sel=pend=null;G.t=0;startTurn(0);G.log='O tempo de '+G.oN+' acabou. Sua vez!';try{tone(520,700,.15,'triangle',.12);vib(60)}catch(e){}render();netSync(true)}},500))}
+function netMyTimeout(){if(!G||!G.online||!G.host||G.over||G.t!==0)return;G.to0=(G.to0||0)+1;
+ if(G.to0>=3){G.over='lose';G.log='Você ficou ausente.';G.why=myNick()+' ficou ausente (3 tempos esgotados).';if(!G.snd){G.snd=1;endStats();try{sfxEnd(false)}catch(e){}}sel=pend=null;render();return netSync(true)}
+ G.log='Seu tempo acabou!';endTurn(1)}
 window.addEventListener('pagehide',()=>{try{if(NET.room&&NET.started&&G&&G.online&&!G.over)NET.room.send('bye',{})}catch(e){}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)NET.seen=Date.now()});
 function hostStart(P){netClr();if(NET.lob){NET.lob.leave();NET.lob=null}TOW.on=false;RANK={chr:P.chr,deck:P.deck.filter(x=>C[x])};try{init()}finally{RANK=null}
@@ -2123,14 +2128,16 @@ function guestStart(d){netClr();if(NET.lob){NET.lob.leave();NET.lob=null}TOW.on=
  G.online=1;G.host=0;G.oN=rkEsc(d.nick||'Jogador');G.toss=null;busy=true;sel=pend=null;NET.started=1;NET.st='play';G.log='Conectando ao duelo...';
  netTimers();render();NET.room.send('rq',{})}
 let NSY=0;
+function netFx(x){(NET.fxq=NET.fxq||[]).push(x);if(NET.fxq.length>40)NET.fxq.shift();netSync()}
 function netSync(now){if(!(G&&G.online&&G.host&&NET.room&&NET.started))return;clearTimeout(NSY);if(now)return netSend0();NSY=setTimeout(netSend0,90)}
 function netSend0(){if(!G||!G.online||!G.host||!NET.room)return;
  G.p.forEach(p=>p.f.forEach(m=>{if(!m.uid)m.uid=++NET.seq+1e6}));
  const S=JSON.parse(JSON.stringify(G,(k,v)=>k==='o3'||typeof v==='function'?undefined:v));
  S.p.forEach((p,s)=>{p.deck=p.deck.map(()=>'?');if(s===0)p.hand=p.hand.map(()=>'?')});
  delete S.dl;delete S.dl1;delete S.toss;delete S.guide;delete S.log;delete S.rw;delete S.rkm;
- NET.room.send('st',{v:++NET.seq,G:S,AU,rem:G.t===1?Math.max(0,(G.dl1||0)-Date.now()):0})}
+ const fx=NET.fxq||[];NET.fxq=[];NET.room.send('st',{v:++NET.seq,G:S,AU,fx,rem:G.t===1?Math.max(0,(G.dl1||0)-Date.now()):0})}
 function guestState(d){if(!G||!G.online||G.host||!d.G)return;if(d.v<=NET.sv)return;NET.sv=d.v;
+ if(Array.isArray(d.fx))d.fx.forEach(x=>{try{guestFx(x)}catch(e){}});
  const S=d.G,byU={};G.p.forEach(p=>p.f.forEach(m=>{if(m.uid)byU[m.uid]=m}));
  const np=[S.p[1],S.p[0]];
  np.forEach(p=>{p.f=p.f.map(x=>{const o=byU[x.uid];if(!o)return x;Object.keys(o).forEach(k=>{if(k!=='o3'&&!(k in x))delete o[k]});Object.assign(o,x);return o})});
@@ -2154,7 +2161,7 @@ const netEnc=t=>t?{s:1-t.s,u:t.m?t.m.uid:null}:null;
 function hostAct(d){if(!G||!G.online||!G.host||G.over)return;const p=G.p[1];
  const no=m=>{NET.room.send('no',{m});netSync(true)};
  const dec=t=>{if(!t||(t.s!==0&&t.s!==1))return null;if(t.u==null)return{s:t.s,m:null};const m=G.p[t.s].f.find(x=>x.uid===t.u);return m?{s:t.s,m}:null};
- const fm=u=>p.f.find(m=>m.uid===u);
+ const fm=u=>p.f.find(m=>m.uid===u);G.to1=0;
  if(d.a==='surr'){if(!G.snd){G.over='win';G.log=G.oN+' se rendeu.';G.why=G.oN+' se rendeu.';G.snd=1;endStats();try{sfxEnd(true)}catch(e){}}render();return netSync(true)}
  if(G.t!==1)return no('Aguarde a sua vez.');
  const h=+d.h;
@@ -2169,15 +2176,15 @@ function hostAct(d){if(!G||!G.online||!G.host||G.over)return;const p=G.p[1];
  no('Jogada inválida.')}
 /* ganchos no motor do jogo */
 const efxNote0=efxNote;
-efxNote=function(s,n,d){efxNote0(s,n,d);if(G&&G.online&&G.host&&NET.room)NET.room.send('fx',{k:'n',s,n,d})};
+efxNote=function(s,n,d){efxNote0(s,n,d);if(G&&G.online&&G.host&&NET.room)netFx({k:'n',s,n,d})};
 {const o=summon;summon=function(i,h,dfn){if(netGuest()){if(i===0)netAct({a:'sum',h,d:dfn?1:0});return}
- if(G&&G.online&&G.host&&NET.room){const id=G.p[i].hand[h];if(id)NET.room.send('fx',{k:'s',id,i})}return o(i,h,dfn)}}
+ if(G&&G.online&&G.host&&NET.room){const id=G.p[i].hand[h];if(id)netFx({k:'s',id,i})}return o(i,h,dfn)}}
 {const o=cast;cast=function(i,h,t){if(netGuest()){if(i===0)netAct({a:'cast',h,t:netEnc(t)});return}
- if(G&&G.online&&G.host&&NET.room){const id=G.p[i].hand[h];if(id)NET.room.send('fx',{k:'c',id,i})}return o(i,h,t)}}
+ if(G&&G.online&&G.host&&NET.room){const id=G.p[i].hand[h];if(id)netFx({k:'c',id,i})}return o(i,h,t)}}
 {const o=attack;attack=function(i,m,t){if(netGuest()){if(i===0&&m)netAct({a:'atk',u:m.uid,t:netEnc(t)});return}
- if(G&&G.online&&G.host&&NET.room){G.p.forEach(p=>p.f.forEach(x=>{if(!x.uid)x.uid=++NET.seq+1e6}));NET.room.send('fx',{k:'a',i,u:m.uid,t:{s:t.s,u:t.m?t.m.uid:null}})}return o(i,m,t)}}
-{const o=hit;hit=function(t,n){if(G&&G.online&&G.host&&NET.room&&t){if(t.m&&!t.m.uid)t.m.uid=++NET.seq+1e6;NET.room.send('fx',{k:'h',s:t.s,u:t.m?t.m.uid:null,e:VC})}return o(t,n)}}
-{const o=endTurn;endTurn=async function(){if(!(G&&G.online))return o();
+ if(G&&G.online&&G.host&&NET.room){G.p.forEach(p=>p.f.forEach(x=>{if(!x.uid)x.uid=++NET.seq+1e6}));netFx({k:'a',i,u:m.uid,t:{s:t.s,u:t.m?t.m.uid:null}})}return o(i,m,t)}}
+{const o=hit;hit=function(t,n){if(G&&G.online&&G.host&&NET.room&&t){if(t.m&&!t.m.uid)t.m.uid=++NET.seq+1e6;netFx({k:'h',s:t.s,u:t.m?t.m.uid:null,e:VC})}return o(t,n)}}
+{const o=endTurn;endTurn=async function(auto){if(!(G&&G.online))return o();if(G.host&&auto!==1)G.to0=0;
  if(!G.host){if(G.over||busy||G.t!==0)return;sel=pend=null;netAct({a:'end'});G.log='Vez de '+G.oN+'...';return render()}
  try{tone(400,300,.15,'triangle',.12)}catch(e){}sel=pend=null;G.t=1;startTurn(1);G.log='Vez de '+G.oN+'...';busy=false;render()}}
 {const o=startTurn;startTurn=function(i){o(i);if(G&&G.online&&G.host&&i===1)G.dl1=Date.now()+TLIM*1000}}
@@ -2203,7 +2210,7 @@ efxNote=function(s,n,d){efxNote0(s,n,d);if(G&&G.online&&G.host&&NET.room)NET.roo
 function onlineScreen(A){const w=NET.st==='q'||NET.st==='room';
  A.innerHTML=`<div class="menu"><h1>⚔️ Duelo Online</h1><small>Jogue contra outra pessoa em tempo real, com seu Guardião (${CHS[CHR].n}) e seu baralho atual.</small>`
  +(w?`<div class="mt-c"><div class="mt-i"><b>${NET.st==='q'?'🔎 Procurando adversário...':NET.code?'🏠 Sala '+NET.code:'🔌 Conectando...'}</b><small>${NET.msg||''}</small>${NET.code&&NET.host?`<small>Código da sala: <b style="font-size:22px;letter-spacing:4px">${NET.code}</b></small>`:''}</div></div><button class="alt" data-k="onlx">Cancelar</button>`
-  :`${NET.msg?`<small style="color:#ffb86b">${NET.msg}</small>`:''}<button data-k="onlq">⚡ Partida rápida</button><button class="alt" data-k="onlc">🏠 Criar sala com amigo</button><div class="nickrow"><input id="onlcode" inputmode="numeric" maxlength="4" placeholder="Código da sala"><button class="mb" data-k="onlj">Entrar</button></div><small>Regras: 1 duelo por vez, quem sair ou ficar desconectado por 25 s perde. Duelo online não muda os pontos da ranqueada.</small>`)
+  :`${NET.msg?`<small style="color:#ffb86b">${NET.msg}</small>`:''}<button data-k="onlq">⚡ Partida rápida</button><button class="alt" data-k="onlc">🏠 Criar sala com amigo</button><div class="nickrow"><input id="onlcode" inputmode="numeric" maxlength="4" placeholder="Código da sala" value="${NET.cv||''}" oninput="NET.cv=this.value"><button class="mb" data-k="onlj">Entrar</button></div><small>Regras: 1 duelo por vez, quem sair ou ficar desconectado por 45 s perde; se o tempo do turno acabar a vez passa (3 vezes seguidas = derrota). Duelo online não muda os pontos da ranqueada.</small>`)
  +`<button class="alt" data-k="lobby">Voltar</button></div>`}
 </script>
 
