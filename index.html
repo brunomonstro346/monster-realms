@@ -875,15 +875,15 @@ function TUT_PAGES(){const ab=k=>{const a=ABIL[k];return `<b>${CHS[k].n}</b> (${
  ['Cartas de monstro','Cada monstro tem <b>⚔️ ATK</b> (dano), <b>🛡️ GD</b> (defesa, reduz o dano recebido) e <b>❤️ PV</b> (vida). Um monstro recém-invocado fica <b>😴 dormindo</b> e só age no turno seguinte.'],
  ['Feitiços','Feitiços não viram monstros: têm efeito imediato. Alguns pedem alvo: depois de tocar na carta, toque no alvo destacado. Se não houver alvo válido, a carta não pode ser usada.'],
  ['Como invocar','Toque numa carta da mão para selecioná-la. Depois toque no seu lado do campo para invocar e escolha <b>⚔️ ataque</b> (em pé) ou <b>🛡️ defesa</b> (deitado). O campo tem <b>4 espaços</b>; sem espaço ou sem energia, a carta fica apagada.'],
- ['Como atacar','Toque no seu monstro (ele fica marcado) e depois no monstro inimigo ou no Guardião. <b>O Guardião só pode ser atacado quando o campo inimigo estiver vazio.</b> Cada monstro age uma vez por turno. Monstros em <b>🛡️ defesa</b> não atacam. Um monstro virado para ataque pode atacar no mesmo turno.'],
+ ['Como atacar','Toque no seu monstro (ele fica marcado) e depois no monstro inimigo ou no Guardião. <b>O Guardião só pode ser atacado quando o campo inimigo estiver vazio.</b> Cada monstro age uma vez por turno. Monstros em <b>🛡️ defesa</b> não atacam. Um monstro que sai da defesa para o ataque <b>só pode atacar no turno seguinte</b>.'],
  ['Vantagem de elemento','Fogo vence Gelo, Gelo vence Raio, Raio vence Sombra, Sombra vence Luz e Luz vence Fogo. Atacar com vantagem causa <b>50% a mais</b> de dano; em desvantagem, causa <b>25% a menos</b>.'],
- ['Estados no campo','😴 dormindo: não age neste turno. 🧊 congelado: só pode defender. 🛡️ em defesa: recebe menos dano. 🌫️ escondido: alguns efeitos não o alcançam.'],
+ ['Estados no campo','😴 dormindo: não age neste turno. 🧊 congelado: só pode defender. 🛡️ em defesa: recebe menos dano, mas não ataca. 🌫️ escondido: alguns efeitos não o alcançam.'],
  ['Montando o baralho','Em 🃏 <b>Baralhos</b> monte um deck de <b>30 cartas</b> de um dos 10 baralhos, com no máximo <b>3 cópias</b> de cada carta. Cartas raras compradas na Loja entram no baralho do elemento delas; feitiços são de suporte e podem entrar em qualquer baralho. As habilidades dos Guardiões funcionam com qualquer baralho. Se o baralho acabar, o cemitério volta para ele uma vez por duelo; se acabar de novo, você perde.'],
  ['Guardiões e habilidades',KEYS.map(ab).join('<br><br>')+'<br><br>Ative a habilidade com o botão ⭐ na partida. Ela <b>não gasta energia</b> e pode ser usada até <b>2 vezes por duelo</b>.'],
  ['Render e Torre','🏳️ <b>Render</b> encerra a partida como derrota (toque duas vezes para confirmar). Na 🏰 <b>Torre de Duelos</b> você enfrenta cada Guardião em fases de melhor de 3, com dificuldade crescente.'],
  ['Lobby, moedas e missões','Toque nos objetos 3D do lobby para abrir cada área: 🏟️ Campo (arena), 🧙 Guardião (quem você joga), 🃏 Baralhos, 🌀 Duelo, 🏰 Torre, 📜 Missões e 🛒 Loja. Ganhe 🪙 moedas em partidas e missões para comprar na Loja.'],
  ['Quem começa','Antes da primeira jogada, um cara ou coroa decide quem escolhe o lado. Quem vence escolhe se quer começar; se a IA vencer, ela começa jogando.'],
- ['Posição de batalha','Só dá para trocar a posição (ataque ou defesa) no seu <b>próximo turno</b>, uma vez por turno. A posição fica salva no campo até a próxima troca.'],
+ ['Posição de batalha','Só dá para trocar a posição (ataque ou defesa) a partir do seu <b>próximo turno</b>, uma vez por turno. Quem está em <b>🛡️ defesa não ataca</b>, e ao trocar de defesa para ataque o monstro <b>só ataca no turno seguinte</b>. A posição fica salva no campo até a próxima troca.'],
  ['Níveis, XP e recompensas','Seu Guardião sobe do nível 1 ao 30 e o Mundo do nível 1 ao 100. Cada duelo e missão dá uma porcentagem do XP do nível atual: vitória 25%, derrota 10%, missão 10%, evento 20% e acerto no quiz 5%. Toque em 🏅 no lobby para ver as recompensas de cada nível.'],
  ['Pronto para jogar!','Faça o 🎓 Treino guiado: a IA joga com você e cada passo aponta o botão ou a carta certa. Depois, treine livremente ou vá para o lobby. Este tutorial pode ser reaberto pelo botão ❔ no topo do lobby.']
  ]}
@@ -1047,7 +1047,7 @@ if(k==='end')return endTurn();
 if(k==='def'){if(!sel)return say('Selecione um monstro seu.');if(!ready(sel))return say('Esse monstro já agiu neste turno.');
  if(G.tc<(sel.bt||0)+2)return say('Só pode trocar de posição no seu próximo turno.');
  if(sel.pmv===G.tc)return say('Esse monstro já trocou de posição neste turno.');
- sel.def=!sel.def;sel.pmv=G.tc;const dn=sel.def;sel=null;return say(dn?'Modo de defesa (+2 Guarda).':'Modo de ataque.')}
+ sel.def=!sel.def;sel.pmv=G.tc;const dn=sel.def;if(!dn)sel.acted=true;sel=null;return say(dn?'Modo de defesa (+2 Guarda). Em defesa ele não ataca.':'Modo de ataque. Ele saiu da defesa: só pode atacar no próximo turno.')}
 if(k==='h'){pend=null;sel=null;const id=p.hand[i],c=C[id];
 if(p.ess<c.c)return say('Essência insuficiente.');
 if(c.t==='m'){if(p.f.length>=4)return say('Campo cheio (4 espaços).');PS={h:i};return say('Escolha a posição de '+c.n+'.')}
@@ -1060,7 +1060,7 @@ if(pend){const id=p.hand[pend.h],hi=pend.h;if(!vt(0,id).some(x=>x.s===t.s&&x.m==
 if(k==='own'){const m=p.f[i];if(m.sleep)return say('Adormecido: só age no próximo turno.');if(m.acted)return say('Esse monstro já agiu.');sel=sel===m?null:m;return say(sel?C[m.id].n+' — '+C[m.id].x+' · toque num inimigo para atacar.':'')}
 if(k==='en'||k==='eg'){if(!sel){const im=k==='en'?q.f[i]:null;return say(im?C[im.id].n+' — '+C[im.id].x:'Selecione um monstro seu primeiro.')}
 if(sel.stuck)return say('Congelado: só pode defender.');
-if(sel.def)return say('Em defesa: troque para ataque para atacar.');
+if(sel.def)return say('Em defesa não pode atacar. Troque para ataque: ele poderá atacar no próximo turno.');
 if(k==='eg'&&!canHitG(0))return say('Destrua os monstros inimigos antes de atacar o Guardião.');
 attack(0,sel,t);sel=null;return say('Ataque!')}}
 async function endTurn(){tone(400,300,.15,'triangle',.12);sel=pend=null;busy=true;G.t=1;startTurn(1);G.log='Vez do adversário...';render();await sleep(700);await aiPlay();
@@ -1097,7 +1097,7 @@ o.push({t:{s:0,m:t},s:(k?10:0)+d-(cd>=m.hp?8:0)-cd*.3})});
 if(canHitG(1))o.push({t:{s:0,m:null},s:atk(m)*1.2+(e.hp<=atk(m)?30:0)})}
 o.sort((a,b)=>b.s-a.s);
 if(!o.length||o[0].s<0){if(m.def||!mv)continue;m.def=true;m.pmv=G.tc;m.acted=true;G.log='Adversário defendeu com '+A.n+'.'}
-else{if(m.def){m.def=false;m.pmv=G.tc}attack(1,m,o[0].t);G.log='Adversário atacou com '+A.n+'.'}
+else if(m.def){m.def=false;m.pmv=G.tc;m.acted=true;G.log='Adversário colocou '+A.n+' em ataque (ataca no próximo turno).'}else{attack(1,m,o[0].t);G.log='Adversário atacou com '+A.n+'.'}
 render();await sleep(1200)}}
 function mon(m,k,i){const c=C[m.id];const isT=pend&&vt(0,G.p[0].hand[pend.h]).some(x=>x.m===m);
 const tags=(m.sleep?'😴':'')+(m.stuck||m.frozen?'🧊':'')+(m.def?'🛡️':'')+(m.veil?'🌫️':'');
@@ -1792,8 +1792,8 @@ const GS=[
  {m:'Escolha 🛡️ Defesa: monstros em defesa recebem menos dano, mas não atacam.',t:()=>PS?{k:'sumD',i:0}:null},
  {m:'Passe o turno: toque em ⏭ Fim do turno.',t:()=>({k:'end'})},
  {m:'Turno 4: mude o Cindrath para ataque. Toque nele primeiro.',t:()=>{const m=G.p[0].f.find(x=>x.id==='cin'&&x.hp>0);return gCanPos(m)?{k:'own',i:gIdx(m)}:null}},
- {m:'Agora toque em 🔄 Posição. Você só troca uma vez por turno.',t:()=>gCanPos(sel)?{k:'def'}:null},
- {m:'Toque no Cindrath de novo para selecioná-lo para o ataque.',t:()=>{const m=G.p[0].f.find(x=>x.id==='cin'&&x.hp>0);return gCanAtk(m)?{k:'own',i:gIdx(m)}:null}},
+ {m:'Agora toque em 🔄 Posição. Ao sair da defesa, o Cindrath só poderá atacar no próximo turno.',t:()=>gCanPos(sel)?{k:'def'}:null},
+ {m:'Enquanto isso, ataque com o Filhote de Geada: toque nele.',t:()=>{const m=gMon('fil');return gCanAtk(m)?{k:'own',i:gIdx(m)}:null}},
  {m:'Escolha o alvo: toque no monstro inimigo ou no Guardião.',t:()=>{if(!sel)return null;const i=gEn();if(i>=0)return{k:'en',i};return G.p[1].f.some(m=>m.hp>0)?null:{k:'eg'}}},
  {m:'Use sua habilidade ⭐ (sem gastar energia, até 2 vezes por duelo).',t:()=>({k:'ab'})},
  {m:'Último passo: toque em ⏭ Fim do turno.',t:()=>({k:'end'})}
@@ -1980,7 +1980,7 @@ document.addEventListener('fullscreenchange',()=>{setTimeout(()=>{try{window.dis
 </script>
 <script>
 /* ===== Guarda Guardião/baralho/arena + versão ===== */
-const MR_VER='2026.12.06-v';
+const MR_VER='2026.12.06-w';
 function selSave(){try{PF.chr=CHR;PF.del=DEL;PF.arn=ARN;pfSave()}catch(e){}}
 function selLoad(src){try{const p=src||PF;if(p.chr&&CHS[p.chr])CHR=p.chr;if(p.del&&DNK.includes(p.del))DEL=p.del;else if(p.chr&&CHS[p.chr])DEL=CHS[CHR].el;if(typeof p.arn==='number')ARN=p.arn;DK=loadDeck()}catch(e){}}
 selLoad();try{render()}catch(e){}
@@ -2220,9 +2220,9 @@ function hostAct(d){if(!G||!G.online||!G.host||G.over)return;const p=G.p[1];
  if(d.a==='sum'){const id=p.hand[h];if(!id||C[id].t!=='m')return no('Carta inválida.');if(p.ess<C[id].c)return no('Essência insuficiente.');if(p.f.length>=4)return no('Campo cheio (4 espaços).');summon(1,h,!!d.d);render();return netSync(true)}
  if(d.a==='cast'){const id=p.hand[h];if(!id||C[id].t==='m')return no('Carta inválida.');if(p.ess<C[id].c)return no('Essência insuficiente.');let t=null;
   if(need(id)){t=dec(d.t);if(!t||!vt(1,id).some(x=>x.s===t.s&&x.m===t.m))return no('Alvo inválido.')}cast(1,h,t);render();return netSync(true)}
- if(d.a==='atk'){const m=fm(d.u);if(!m||!ready(m))return no('Esse monstro não pode agir agora.');if(m.stuck)return no('Congelado: só pode defender.');if(m.def)return no('Em defesa: troque para ataque para atacar.');
+ if(d.a==='atk'){const m=fm(d.u);if(!m||!ready(m))return no('Esse monstro não pode agir agora.');if(m.stuck)return no('Congelado: só pode defender.');if(m.def)return no('Em defesa não pode atacar. Troque para ataque: ele poderá atacar no próximo turno.');
   const t=dec(d.t);if(!t||t.s!==0)return no('Alvo inválido.');if(!t.m&&!canHitG(1))return no('Destrua os monstros inimigos antes de atacar o Guardião.');attack(1,m,t);render();return netSync(true)}
- if(d.a==='def'){const m=fm(d.u);if(!m||!ready(m))return no('Esse monstro já agiu neste turno.');if(G.tc<(m.bt||0)+2)return no('Só pode trocar de posição no seu próximo turno.');if(m.pmv===G.tc)return no('Esse monstro já trocou de posição neste turno.');m.def=!m.def;m.pmv=G.tc;render();return netSync(true)}
+ if(d.a==='def'){const m=fm(d.u);if(!m||!ready(m))return no('Esse monstro já agiu neste turno.');if(G.tc<(m.bt||0)+2)return no('Só pode trocar de posição no seu próximo turno.');if(m.pmv===G.tc)return no('Esse monstro já trocou de posição neste turno.');m.def=!m.def;m.pmv=G.tc;if(!m.def)m.acted=true;render();return netSync(true)}
  if(d.a==='ab'){if(AU[1][0]>=2)return no('Habilidade já usada 2 vezes nesta partida.');useAbX(1);render();return netSync(true)}
  no('Jogada inválida.')}
 /* ganchos no motor do jogo */
