@@ -1,6 +1,7 @@
 <!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SQL de amigos e chat</title>
-<style>body{margin:0;font-family:system-ui;background:#111;color:#eee;padding:16px}button{width:100%;padding:18px;font-size:20px;font-weight:700;border:0;border-radius:12px;background:#ffb300;color:#111;margin-bottom:12px}pre{white-space:pre-wrap;font-size:11px;background:#000;padding:10px;border-radius:8px;max-height:60vh;overflow:auto}#ok{text-align:center;color:#6f6;font-size:18px;min-height:24px}</style></head><body>
-<button id="b">📋 COPIAR SQL DE AMIGOS E CHAT</button><div id="ok"></div><pre id="s">-- MONSTER REALMS - AMIGOS, PERFIL DO JOGADOR E CHAT AO VIVO
+<style>body{margin:0;font-family:system-ui;background:#111;color:#eee;padding:16px}h2{color:#ffd76a;margin:22px 0 8px}button{width:100%;padding:18px;font-size:20px;font-weight:700;border:0;border-radius:12px;background:#ffb300;color:#111}pre{white-space:pre-wrap;font-size:10px;background:#000;padding:8px;border-radius:8px;max-height:22vh;overflow:auto}.ok{text-align:center;color:#6f6;font-size:16px;min-height:22px;margin:6px 0}.tip{background:#2a1d5a;border-radius:10px;padding:10px;font-size:15px;line-height:1.4}</style></head><body>
+<div class="tip">Para cada parte: <b>copie</b> → no Supabase SQL Editor apague tudo que estiver escrito (ou abra uma consulta nova) → <b>cole</b> → <b>Run</b>. Faça a parte 1, depois a 2, depois a 3.</div>
+<h2>PARTE 1 de 3</h2><button onclick="cp(0)">📋 COPIAR PARTE 1</button><div class="ok" id="ok0"></div><pre id="s0">-- MONSTER REALMS - AMIGOS, PERFIL E CHAT - PARTE 1 DE 3 (rode as 3 em ordem)
 -- Supabase &gt; SQL Editor &gt; New query &gt; cole tudo &gt; Run (tradução do Chrome DESLIGADA). Pode rodar de novo sem problema.
 
 -- ===== Tabelas =====
@@ -91,6 +92,14 @@ begin
   if length(joined) &gt; 1 and exists (select 1 from public.mr_badwords where w = public.mr_norm(joined)) then return true; end if;
   return false;
 end $$;
+
+
+revoke execute on function public.mr_norm(text) from public, anon, authenticated;
+revoke execute on function public.mr_bad(text) from public, anon, authenticated;
+
+select &#x27;PARTE 1 OK&#x27; as resultado;
+</pre><h2>PARTE 2 de 3</h2><button onclick="cp(1)">📋 COPIAR PARTE 2</button><div class="ok" id="ok1"></div><pre id="s1">-- MONSTER REALMS - AMIGOS, PERFIL E CHAT - PARTE 2 DE 3
+-- Rode as 3 partes em ordem. Apague tudo do editor antes de colar.
 
 -- ===== Estatísticas e vezes que chegou ao Mestre (o servidor conta sozinho) =====
 create or replace function public.mr_prof_ensure(u uuid) returns void
@@ -252,6 +261,29 @@ begin
       where f.a = me or f.b = me) x), &#x27;[]&#x27;::json));
 end $$;
 
+
+revoke execute on function public.mr_prof_ensure(uuid) from public, anon, authenticated;
+revoke execute on function public.mr_prof_track() from public, anon, authenticated;
+revoke execute on function public.mr_pub(public.mr_profiles, uuid) from public, anon, authenticated;
+revoke execute on function public.mr_me(text, text, int, int) from public, anon;
+revoke execute on function public.mr_profile(uuid) from public;
+revoke execute on function public.mr_set_frame(text) from public, anon;
+revoke execute on function public.mr_friend_add(text) from public, anon;
+revoke execute on function public.mr_friend_answer(uuid, boolean) from public, anon;
+revoke execute on function public.mr_friend_add_id(uuid) from public, anon;
+grant execute on function public.mr_friend_add_id(uuid) to authenticated;
+revoke execute on function public.mr_friends_list() from public, anon;
+grant execute on function public.mr_me(text, text, int, int) to authenticated;
+grant execute on function public.mr_profile(uuid) to anon, authenticated;
+grant execute on function public.mr_set_frame(text) to authenticated;
+grant execute on function public.mr_friend_add(text) to authenticated;
+grant execute on function public.mr_friend_answer(uuid, boolean) to authenticated;
+grant execute on function public.mr_friends_list() to authenticated;
+
+select &#x27;PARTE 2 OK&#x27; as resultado;
+</pre><h2>PARTE 3 de 3</h2><button onclick="cp(2)">📋 COPIAR PARTE 3</button><div class="ok" id="ok2"></div><pre id="s2">-- MONSTER REALMS - AMIGOS, PERFIL E CHAT - PARTE 3 DE 3
+-- Rode as 3 partes em ordem. Apague tudo do editor antes de colar.
+
 -- ===== Chat =====
 -- sala: &#x27;global&#x27; ou o id de um amigo (conversa privada)
 create or replace function public.mr_room(p_room text, me uuid) returns text
@@ -341,29 +373,10 @@ update public.mr_profiles p set mestre_dk = greatest(mestre_dk, 1), best_dk = gr
 update public.mr_profiles p set mestre_pv = greatest(mestre_pv, 1), best_pv = greatest(best_pv, d.tier)
   from public.mr_pvp_players d where d.user_id = p.user_id and d.tier &gt;= 9;
 
--- permissões: o jogo só chama estas funções; tabelas ficam trancadas
-revoke execute on function public.mr_norm(text) from public, anon, authenticated;
-revoke execute on function public.mr_bad(text) from public, anon, authenticated;
-revoke execute on function public.mr_prof_ensure(uuid) from public, anon, authenticated;
-revoke execute on function public.mr_prof_track() from public, anon, authenticated;
-revoke execute on function public.mr_pub(public.mr_profiles, uuid) from public, anon, authenticated;
+
 revoke execute on function public.mr_room(text, uuid) from public, anon, authenticated;
-revoke execute on function public.mr_me(text, text, int, int) from public, anon;
-revoke execute on function public.mr_profile(uuid) from public;
-revoke execute on function public.mr_set_frame(text) from public, anon;
-revoke execute on function public.mr_friend_add(text) from public, anon;
-revoke execute on function public.mr_friend_answer(uuid, boolean) from public, anon;
-revoke execute on function public.mr_friend_add_id(uuid) from public, anon;
-grant execute on function public.mr_friend_add_id(uuid) to authenticated;
-revoke execute on function public.mr_friends_list() from public, anon;
 revoke execute on function public.mr_chat_send(text, text) from public, anon;
 revoke execute on function public.mr_chat_list(text, bigint) from public, anon;
-grant execute on function public.mr_me(text, text, int, int) to authenticated;
-grant execute on function public.mr_profile(uuid) to anon, authenticated;
-grant execute on function public.mr_set_frame(text) to authenticated;
-grant execute on function public.mr_friend_add(text) to authenticated;
-grant execute on function public.mr_friend_answer(uuid, boolean) to authenticated;
-grant execute on function public.mr_friends_list() to authenticated;
 grant execute on function public.mr_chat_send(text, text) to authenticated;
 grant execute on function public.mr_chat_list(text, bigint) to authenticated;
 grant execute on function public.mr_pvp_ranking() to anon, authenticated;
@@ -371,4 +384,4 @@ grant execute on function public.mr_pvp_ranking() to anon, authenticated;
 select case when count(*) = 0 then &#x27;AMIGOS, PERFIL E CHAT ATIVADOS&#x27; else &#x27;ATENCAO, tabela sem protecao: &#x27; || string_agg(tablename, &#x27;, &#x27;) end as resultado
 from pg_tables where schemaname = &#x27;public&#x27; and not rowsecurity;
 </pre>
-<script>document.getElementById('b').onclick=async()=>{const t=document.getElementById('s').textContent;try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove()}document.getElementById('ok').textContent='✅ Copiado! Agora cole no SQL Editor do Supabase.'}</script></body></html>
+<script>async function cp(n){const t=document.getElementById('s'+n).textContent;try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove()}document.getElementById('ok'+n).textContent='✅ Parte '+(n+1)+' copiada! Cole no SQL Editor e toque em Run.'}</script></body></html>
