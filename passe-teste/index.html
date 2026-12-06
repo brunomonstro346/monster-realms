@@ -1982,7 +1982,7 @@ document.addEventListener('fullscreenchange',()=>{setTimeout(()=>{try{window.dis
 </script>
 <script>
 /* ===== Guarda Guardião/baralho/arena + versão ===== */
-const MR_VER='2026.12.06-z2-passe-teste';
+const MR_VER='2026.12.06-z3-passe-teste';
 function selSave(){try{PF.chr=CHR;PF.del=DEL;PF.arn=ARN;pfSave()}catch(e){}}
 function selLoad(src){try{const p=src||PF;if(p.chr&&CHS[p.chr])CHR=p.chr;if(p.del&&DNK.includes(p.del))DEL=p.del;else if(p.chr&&CHS[p.chr])DEL=CHS[CHR].el;if(typeof p.arn==='number')ARN=p.arn;DK=loadDeck()}catch(e){}}
 selLoad();try{render()}catch(e){}
@@ -2941,7 +2941,7 @@ window.FFX=FX;
 (function(){
 let box=null,tm=null;
 function hide(){if(box){box.classList.add('out');const b=box;setTimeout(()=>b.remove(),200);box=null}clearTimeout(tm)}
-function show(h){hide();box=document.createElement('div');box.id='tinfo';box.innerHTML=h+'<i>toque fora para fechar</i>';
+function show(h){hide();box=document.createElement('div');box.id='tinfo';box.innerHTML=h+'<i>toque para fechar</i>';
  box.onclick=e=>{e.stopPropagation();hide()};document.body.appendChild(box);tm=setTimeout(hide,7000)}
 const EMO={F:'🔥',I:'❄️',L:'⚡',S:'🌑',H:'✨',A:'💧',T:'🪨',G:'🌿',N:'⚪'};
 function cardInfo(id,m){const c=C[id];if(!c)return'';const mon=c.t==='m';
@@ -2950,8 +2950,18 @@ function cardInfo(id,m){const c=C[id];if(!c)return'';const mon=c.t==='m';
  return `<b class="tin">${EMO[c.e]||''} ${c.n}</b>${st}<p>${c.x||''}</p>${tg?`<small>${tg}</small>`:''}`}
 function guardInfo(s){const ch=s?OPP:CHR,c=CHS[ch],A=ABIL[ch];if(!c)return'';
  return `<b class="tin">${c.n}</b><small>${c.t||''}${s?' · adversário':''}</small>${A&&A.p?`<p><b>🔹 Passiva · ${A.p.n}</b><br>${A.p.d}</p>`:''}${A&&A.a?`<p><b>⭐ Poder · ${A.a.n}</b>${A.a.c?` (custa ${A.a.c} ⚡ depois das 2 grátis)`:''}<br>${A.a.d}</p>`:''}`}
-{const o=act;act=function(k,i){const r=o.apply(this,arguments);try{if(scr==='game'&&G&&!G.over){
- if(k==='own'||k==='en'){const m=G.p[k==='own'?0:1].f[i];if(m)show(cardInfo(m.id,m))}}}catch(e){}return r}}
+/* segurar o dedo no monstro em campo mostra a habilidade (toque normal continua jogando) */
+function pick(ev){const T=TH;if(!T||!G||!T.cv)return null;const r=T.cv.getBoundingClientRect(),rc=new THREE.Raycaster();
+ rc.setFromCamera(new THREE.Vector2((ev.clientX-r.left)/r.width*2-1,-((ev.clientY-r.top)/r.height*2-1)),T.cam);
+ const hs=rc.intersectObjects(T.objs,true);if(!hs.length)return null;let o=hs[0].object;while(o&&T.objs.indexOf(o)<0)o=o.parent;return o&&o.userData&&o.userData.m||null}
+let LP=null,SW=false;
+document.addEventListener('pointerdown',e=>{if(typeof scr==='undefined'||scr!=='game'||!G||!TH||e.target!==TH.cv)return;const x=e.clientX,y=e.clientY;clearTimeout(LP&&LP.t);
+ LP={x,y,t:setTimeout(()=>{const m=pick({clientX:x,clientY:y});if(m){SW=true;show(cardInfo(m.id,m));try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}}},450)}},true);
+document.addEventListener('pointermove',e=>{if(LP&&Math.hypot(e.clientX-LP.x,e.clientY-LP.y)>12){clearTimeout(LP.t);LP=null}},true);
+document.addEventListener('pointerup',()=>{if(LP){clearTimeout(LP.t);LP=null}},true);
+document.addEventListener('pointercancel',()=>{if(LP){clearTimeout(LP.t);LP=null}},true);
+document.addEventListener('click',e=>{if(SW){SW=false;e.stopPropagation();e.preventDefault()}},true);
+document.addEventListener('contextmenu',e=>{if(scr==='game'&&TH&&e.target===TH.cv)e.preventDefault()},true);
 document.addEventListener('pointerdown',e=>{if(box&&!box.contains(e.target))hide()},true);
 })();
 </script>
