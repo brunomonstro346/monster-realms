@@ -1,0 +1,374 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SQL de amigos e chat</title>
+<style>body{margin:0;font-family:system-ui;background:#111;color:#eee;padding:16px}button{width:100%;padding:18px;font-size:20px;font-weight:700;border:0;border-radius:12px;background:#ffb300;color:#111;margin-bottom:12px}pre{white-space:pre-wrap;font-size:11px;background:#000;padding:10px;border-radius:8px;max-height:60vh;overflow:auto}#ok{text-align:center;color:#6f6;font-size:18px;min-height:24px}</style></head><body>
+<button id="b">📋 COPIAR SQL DE AMIGOS E CHAT</button><div id="ok"></div><pre id="s">-- MONSTER REALMS - AMIGOS, PERFIL DO JOGADOR E CHAT AO VIVO
+-- Supabase &gt; SQL Editor &gt; New query &gt; cole tudo &gt; Run (tradução do Chrome DESLIGADA). Pode rodar de novo sem problema.
+
+-- ===== Tabelas =====
+create table if not exists public.mr_profiles(
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  code text unique not null,
+  nick text not null default &#x27;Jogador&#x27;,
+  chr text not null default &#x27;&#x27;,
+  frame text not null default &#x27;&#x27;,
+  games int not null default 0, gw int not null default 0,
+  dk_w int not null default 0, dk_l int not null default 0,
+  pv_w int not null default 0, pv_l int not null default 0,
+  mestre_dk int not null default 0, mestre_pv int not null default 0,
+  best_dk int not null default 0, best_pv int not null default 0,
+  strikes int not null default 0, mute_until timestamptz,
+  last_seen timestamptz not null default now(),
+  created_at timestamptz not null default now());
+create index if not exists mr_profiles_nick on public.mr_profiles(lower(nick));
+
+create table if not exists public.mr_friends(
+  a uuid not null references auth.users(id) on delete cascade,
+  b uuid not null references auth.users(id) on delete cascade,
+  status text not null default &#x27;pending&#x27;,
+  from_user uuid not null,
+  at timestamptz not null default now(),
+  primary key(a, b), check (a &lt; b));
+
+create table if not exists public.mr_chat(
+  id bigserial primary key,
+  room text not null,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  msg text not null,
+  at timestamptz not null default now());
+create index if not exists mr_chat_room on public.mr_chat(room, id);
+create index if not exists mr_chat_user on public.mr_chat(user_id, at);
+
+-- palavras bloqueadas: t = palavra inteira, s = pedaço dentro de qualquer palavra
+create table if not exists public.mr_badwords(w text primary key, mode text not null default &#x27;t&#x27;);
+
+alter table public.mr_profiles enable row level security;
+alter table public.mr_friends enable row level security;
+alter table public.mr_chat enable row level security;
+alter table public.mr_badwords enable row level security;
+revoke all on public.mr_profiles, public.mr_friends, public.mr_chat, public.mr_badwords from anon, authenticated;
+
+-- ===== Filtro de xingamentos e preconceito =====
+create or replace function public.mr_norm(t text) returns text
+language sql immutable as $$
+  select regexp_replace(regexp_replace(
+    translate(lower(coalesce(t, &#x27;&#x27;)),
+      &#x27;áàâãäåéèêëíìîïóòôõöúùûüçñýÿ@4310!$57|€&#x27;,
+      &#x27;aaaaaaeeeeiiiiooooouuuucnyyaaeioissti ie&#x27;),
+    &#x27;[^a-z ]+&#x27;, &#x27; &#x27;, &#x27;g&#x27;), &#x27;(.)\1+&#x27;, &#x27;\1&#x27;, &#x27;g&#x27;) $$;
+
+insert into public.mr_badwords(w, mode) select public.mr_norm(x), &#x27;t&#x27; from unnest(array[
+ &#x27;puta&#x27;,&#x27;puto&#x27;,&#x27;putinha&#x27;,&#x27;putinho&#x27;,&#x27;putas&#x27;,&#x27;putos&#x27;,&#x27;porra&#x27;,&#x27;porras&#x27;,&#x27;cu&#x27;,&#x27;cus&#x27;,&#x27;cuzinho&#x27;,&#x27;krl&#x27;,&#x27;kct&#x27;,&#x27;pqp&#x27;,&#x27;vsf&#x27;,&#x27;tnc&#x27;,&#x27;fdp&#x27;,&#x27;vtnc&#x27;,&#x27;vtmnc&#x27;,&#x27;tmnc&#x27;,&#x27;vtc&#x27;,&#x27;pnc&#x27;,
+ &#x27;merda&#x27;,&#x27;merdas&#x27;,&#x27;bosta&#x27;,&#x27;cacete&#x27;,&#x27;corno&#x27;,&#x27;corna&#x27;,&#x27;cornos&#x27;,&#x27;vadia&#x27;,&#x27;vadias&#x27;,&#x27;piranha&#x27;,&#x27;biscate&#x27;,&#x27;rapariga&#x27;,&#x27;quenga&#x27;,
+ &#x27;viado&#x27;,&#x27;viadinho&#x27;,&#x27;viados&#x27;,&#x27;bicha&#x27;,&#x27;bichinha&#x27;,&#x27;baitola&#x27;,&#x27;boiola&#x27;,&#x27;sapatao&#x27;,&#x27;sapata&#x27;,&#x27;traveco&#x27;,&#x27;travecos&#x27;,&#x27;gayzao&#x27;,
+ &#x27;macaco&#x27;,&#x27;macaca&#x27;,&#x27;macacos&#x27;,&#x27;crioulo&#x27;,&#x27;crioula&#x27;,&#x27;tiziu&#x27;,&#x27;neguinho&#x27;,&#x27;negrinho&#x27;,&#x27;niga&#x27;,&#x27;niger&#x27;,&#x27;nigga&#x27;,&#x27;nigger&#x27;,&#x27;preto sujo&#x27;,
+ &#x27;idiota&#x27;,&#x27;imbecil&#x27;,&#x27;otario&#x27;,&#x27;otaria&#x27;,&#x27;babaca&#x27;,&#x27;arrombado&#x27;,&#x27;arrombada&#x27;,&#x27;retardado&#x27;,&#x27;retardada&#x27;,&#x27;mongol&#x27;,&#x27;mongoloide&#x27;,&#x27;aleijado&#x27;,&#x27;debil&#x27;,
+ &#x27;rola&#x27;,&#x27;xota&#x27;,&#x27;xereca&#x27;,&#x27;pica&#x27;,&#x27;piroca&#x27;,&#x27;pau no cu&#x27;,&#x27;fode&#x27;,&#x27;fodeu&#x27;,&#x27;foda&#x27;,&#x27;fodas&#x27;,&#x27;fuder&#x27;,&#x27;fudeu&#x27;,&#x27;fudido&#x27;,&#x27;fodido&#x27;,&#x27;foder&#x27;,
+ &#x27;desgraca&#x27;,&#x27;desgracado&#x27;,&#x27;desgracada&#x27;,&#x27;lazarento&#x27;,&#x27;lazarenta&#x27;,&#x27;escroto&#x27;,&#x27;escrota&#x27;,&#x27;nojento&#x27;,&#x27;nojenta&#x27;,&#x27;safado&#x27;,&#x27;safada&#x27;,
+ &#x27;nazi&#x27;,&#x27;nazista&#x27;,&#x27;hitler&#x27;,&#x27;heil&#x27;,&#x27;kkk&#x27;,&#x27;fuck&#x27;,&#x27;fucking&#x27;,&#x27;shit&#x27;,&#x27;bitch&#x27;,&#x27;asshole&#x27;,&#x27;cunt&#x27;,&#x27;dick&#x27;,&#x27;faggot&#x27;,&#x27;fag&#x27;,&#x27;retard&#x27;,&#x27;whore&#x27;,&#x27;slut&#x27;
+]) x on conflict do nothing;
+insert into public.mr_badwords(w, mode) select public.mr_norm(x), &#x27;s&#x27; from unnest(array[
+ &#x27;filhodaputa&#x27;,&#x27;filhadaputa&#x27;,&#x27;filhodeumaputa&#x27;,&#x27;putaqueopariu&#x27;,&#x27;putaqpariu&#x27;,&#x27;fodase&#x27;,&#x27;vaitomarnocu&#x27;,&#x27;tomarnocu&#x27;,&#x27;vaisefoder&#x27;,
+ &#x27;arrombad&#x27;,&#x27;desgracad&#x27;,&#x27;vagabund&#x27;,&#x27;buceta&#x27;,&#x27;boceta&#x27;,&#x27;piroca&#x27;,&#x27;caralh&#x27;,&#x27;cuzao&#x27;,&#x27;cusao&#x27;,&#x27;retardad&#x27;,&#x27;mongoloid&#x27;,&#x27;punheta&#x27;,&#x27;siririca&#x27;,
+ &#x27;xoxota&#x27;,&#x27;fudid&#x27;,&#x27;fodid&#x27;,&#x27;viadinh&#x27;,&#x27;macacoimundo&#x27;,&#x27;voltapraafrica&#x27;,&#x27;fuck&#x27;,&#x27;shit&#x27;,&#x27;bitch&#x27;,&#x27;nigger&#x27;,&#x27;nigga&#x27;,&#x27;faggot&#x27;,&#x27;motherfuck&#x27;
+]) x on conflict do nothing;
+
+create or replace function public.mr_bad(t text) returns boolean
+language plpgsql stable security definer set search_path = public as $$
+declare n text; sq text; tok text; joined text := &#x27;&#x27;; toks text[];
+begin
+  n := &#x27; &#x27; || public.mr_norm(t) || &#x27; &#x27;;
+  sq := replace(n, &#x27; &#x27;, &#x27;&#x27;);
+  if exists (select 1 from public.mr_badwords where mode = &#x27;s&#x27; and position(w in sq) &gt; 0) then return true; end if;
+  if exists (select 1 from public.mr_badwords where mode = &#x27;t&#x27; and position(&#x27; &#x27; || w || &#x27; &#x27; in n) &gt; 0) then return true; end if;
+  -- letras soltas (&quot;p u t a&quot;) viram uma palavra só
+  toks := regexp_split_to_array(trim(n), &#x27; +&#x27;);
+  foreach tok in array toks loop
+    if length(tok) = 1 then joined := joined || tok;
+    else
+      if length(joined) &gt; 1 and exists (select 1 from public.mr_badwords where w = public.mr_norm(joined)) then return true; end if;
+      joined := &#x27;&#x27;;
+    end if;
+  end loop;
+  if length(joined) &gt; 1 and exists (select 1 from public.mr_badwords where w = public.mr_norm(joined)) then return true; end if;
+  return false;
+end $$;
+
+-- ===== Estatísticas e vezes que chegou ao Mestre (o servidor conta sozinho) =====
+create or replace function public.mr_prof_ensure(u uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare c text; i int := 0;
+begin
+  if exists (select 1 from public.mr_profiles where user_id = u) then return; end if;
+  loop
+    c := (select string_agg(substr(&#x27;ABCDEFGHJKLMNPQRSTUVWXYZ23456789&#x27;, 1 + floor(random() * 32)::int, 1), &#x27;&#x27;) from generate_series(1, 6));
+    begin
+      insert into public.mr_profiles(user_id, code) values (u, c);
+      return;
+    exception when unique_violation then
+      if exists (select 1 from public.mr_profiles where user_id = u) then return; end if;
+      i := i + 1; if i &gt; 20 then raise; end if;
+    end;
+  end loop;
+end $$;
+
+create or replace function public.mr_prof_track() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare dw int := greatest(0, new.wins - old.wins); dl int := greatest(0, new.losses - old.losses); up int := 0;
+begin
+  if old.tier &lt; 9 and new.tier &gt;= 9 then up := 1; end if;
+  if dw = 0 and dl = 0 and up = 0 and new.tier &lt;= old.tier then return new; end if;
+  perform public.mr_prof_ensure(new.user_id);
+  if tg_table_name = &#x27;mr_rank_decks&#x27; then
+    update public.mr_profiles set dk_w = dk_w + dw, dk_l = dk_l + dl, mestre_dk = mestre_dk + up, best_dk = greatest(best_dk, new.tier) where user_id = new.user_id;
+  else
+    update public.mr_profiles set pv_w = pv_w + dw, pv_l = pv_l + dl, mestre_pv = mestre_pv + up, best_pv = greatest(best_pv, new.tier) where user_id = new.user_id;
+  end if;
+  return new;
+end $$;
+drop trigger if exists mr_prof_track on public.mr_rank_decks;
+create trigger mr_prof_track after update on public.mr_rank_decks for each row execute function public.mr_prof_track();
+drop trigger if exists mr_prof_track on public.mr_pvp_players;
+create trigger mr_prof_track after update on public.mr_pvp_players for each row execute function public.mr_prof_track();
+
+-- ===== Funções que o jogo usa =====
+create or replace function public.mr_pub(p public.mr_profiles, me uuid) returns json
+language sql stable security definer set search_path = public as $$
+  select json_build_object(&#x27;id&#x27;, p.user_id, &#x27;code&#x27;, p.code, &#x27;nick&#x27;, p.nick, &#x27;chr&#x27;, p.chr, &#x27;frame&#x27;, p.frame,
+    &#x27;games&#x27;, p.games, &#x27;gw&#x27;, p.gw, &#x27;dk_w&#x27;, p.dk_w, &#x27;dk_l&#x27;, p.dk_l, &#x27;pv_w&#x27;, p.pv_w, &#x27;pv_l&#x27;, p.pv_l,
+    &#x27;mestre_dk&#x27;, p.mestre_dk, &#x27;mestre_pv&#x27;, p.mestre_pv, &#x27;best_dk&#x27;, p.best_dk, &#x27;best_pv&#x27;, p.best_pv,
+    &#x27;tier_dk&#x27;, (select tier from public.mr_rank_decks where user_id = p.user_id),
+    &#x27;tier_pv&#x27;, (select tier from public.mr_pvp_players where user_id = p.user_id and wins + losses &gt; 0),
+    &#x27;online&#x27;, p.last_seen &gt; now() - interval &#x27;3 minutes&#x27;, &#x27;me&#x27;, p.user_id = me,
+    &#x27;friend&#x27;, (select case when f.status = &#x27;ok&#x27; then &#x27;ok&#x27; when f.from_user = me then &#x27;sent&#x27; else &#x27;got&#x27; end
+               from public.mr_friends f where f.a = least(p.user_id, me) and f.b = greatest(p.user_id, me)),
+    &#x27;since&#x27;, p.created_at) $$;
+
+-- atualiza meu perfil (nick, guardião, partidas) e marca online
+create or replace function public.mr_me(p_nick text, p_chr text, p_games int, p_gw int) returns json
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); p public.mr_profiles; n text;
+begin
+  if me is null then raise exception &#x27;login&#x27;; end if;
+  perform public.mr_prof_ensure(me);
+  n := left(regexp_replace(coalesce(p_nick, &#x27;&#x27;), &#x27;[&lt;&gt;&amp;&quot;]&#x27;, &#x27;&#x27;, &#x27;g&#x27;), 14);
+  if trim(n) = &#x27;&#x27; or public.mr_bad(n) then n := &#x27;Jogador&#x27;; end if;
+  update public.mr_profiles set nick = trim(n), chr = left(coalesce(p_chr, &#x27;&#x27;), 3),
+    games = greatest(games, least(coalesce(p_games, 0), 1000000)), gw = greatest(gw, least(coalesce(p_gw, 0), coalesce(p_games, 0), 1000000)),
+    last_seen = now()
+    where user_id = me returning * into p;
+  return public.mr_pub(p, me);
+end $$;
+
+create or replace function public.mr_profile(p_user uuid) returns json
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); p public.mr_profiles;
+begin
+  select * into p from public.mr_profiles where user_id = p_user;
+  if p.user_id is null then raise exception &#x27;jogador ainda nao tem perfil&#x27;; end if;
+  return public.mr_pub(p, me);
+end $$;
+
+create or replace function public.mr_set_frame(p_frame text) returns json
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); p public.mr_profiles;
+begin
+  if me is null then raise exception &#x27;login&#x27;; end if;
+  select * into p from public.mr_profiles where user_id = me;
+  if p_frame not in (&#x27;&#x27;, &#x27;mestre&#x27;) then raise exception &#x27;moldura invalida&#x27;; end if;
+  if p_frame = &#x27;mestre&#x27; and p.mestre_dk + p.mestre_pv = 0 then raise exception &#x27;chegue ao Mestre para liberar essa moldura&#x27;; end if;
+  update public.mr_profiles set frame = p_frame where user_id = me returning * into p;
+  return public.mr_pub(p, me);
+end $$;
+
+-- pedido de amizade pelo ID (6 letras/números) ou pelo nick
+create or replace function public.mr_friend_add(p_query text) returns text
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); q text := trim(coalesce(p_query, &#x27;&#x27;)); u uuid; n int; f public.mr_friends;
+begin
+  if me is null then raise exception &#x27;login&#x27;; end if;
+  if public.mr_banned(me) then raise exception &#x27;conta suspensa&#x27;; end if;
+  perform public.mr_prof_ensure(me);
+  select user_id into u from public.mr_profiles where code = upper(replace(q, &#x27;#&#x27;, &#x27;&#x27;));
+  if u is null then
+    select count(*) into n from public.mr_profiles where lower(nick) = lower(q);
+    if n = 0 then raise exception &#x27;nenhum jogador com esse ID ou nick&#x27;; end if;
+    if n &gt; 1 then raise exception &#x27;existem varios jogadores com esse nick: use o ID&#x27;; end if;
+    select user_id into u from public.mr_profiles where lower(nick) = lower(q);
+  end if;
+  if u = me then raise exception &#x27;esse e voce&#x27;; end if;
+  select * into f from public.mr_friends where a = least(u, me) and b = greatest(u, me);
+  if f.a is not null then
+    if f.status = &#x27;ok&#x27; then return &#x27;Vocês já são amigos.&#x27;; end if;
+    if f.from_user = me then return &#x27;Pedido já enviado. Aguarde a resposta.&#x27;; end if;
+    update public.mr_friends set status = &#x27;ok&#x27;, at = now() where a = f.a and b = f.b;
+    return &#x27;Pedido aceito! Agora vocês são amigos.&#x27;;
+  end if;
+  if (select count(*) from public.mr_friends where (a = me or b = me)) &gt;= 200 then raise exception &#x27;limite de 200 amigos e pedidos&#x27;; end if;
+  if (select count(*) from public.mr_friends where from_user = me and at &gt; now() - interval &#x27;1 hour&#x27;) &gt;= 30 then raise exception &#x27;muitos pedidos, tente mais tarde&#x27;; end if;
+  insert into public.mr_friends(a, b, from_user) values (least(u, me), greatest(u, me), me);
+  return &#x27;Pedido de amizade enviado!&#x27;;
+end $$;
+
+
+-- pedido de amizade direto para o adversário da ranqueada
+create or replace function public.mr_friend_add_id(p_user uuid) returns text
+language plpgsql security definer set search_path = public as $$
+declare c text;
+begin
+  if auth.uid() is null then raise exception &#x27;login&#x27;; end if;
+  perform public.mr_prof_ensure(p_user);
+  select code into c from public.mr_profiles where user_id = p_user;
+  if c is null then raise exception &#x27;jogador nao encontrado&#x27;; end if;
+  return public.mr_friend_add(c);
+end $$;
+
+create or replace function public.mr_friend_answer(p_user uuid, p_ok boolean) returns text
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid();
+begin
+  if me is null then raise exception &#x27;login&#x27;; end if;
+  if p_ok then
+    update public.mr_friends set status = &#x27;ok&#x27;, at = now()
+      where a = least(p_user, me) and b = greatest(p_user, me) and status = &#x27;pending&#x27; and from_user &lt;&gt; me;
+    return &#x27;Agora vocês são amigos!&#x27;;
+  end if;
+  delete from public.mr_friends where a = least(p_user, me) and b = greatest(p_user, me);
+  return &#x27;Removido.&#x27;;
+end $$;
+
+create or replace function public.mr_friends_list() returns json
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); p public.mr_profiles;
+begin
+  if me is null then raise exception &#x27;login&#x27;; end if;
+  perform public.mr_prof_ensure(me);
+  select * into p from public.mr_profiles where user_id = me;
+  return json_build_object(&#x27;me&#x27;, public.mr_pub(p, me),
+    &#x27;list&#x27;, coalesce((select json_agg(x order by x.st, x.on desc, x.nick) from (
+      select pr.user_id as id, pr.nick, pr.code, pr.chr, pr.frame,
+        pr.last_seen &gt; now() - interval &#x27;3 minutes&#x27; as on,
+        case when f.status = &#x27;ok&#x27; then &#x27;ok&#x27; when f.from_user = me then &#x27;sent&#x27; else &#x27;got&#x27; end as st
+      from public.mr_friends f
+      join public.mr_profiles pr on pr.user_id = case when f.a = me then f.b else f.a end
+      where f.a = me or f.b = me) x), &#x27;[]&#x27;::json));
+end $$;
+
+-- ===== Chat =====
+-- sala: &#x27;global&#x27; ou o id de um amigo (conversa privada)
+create or replace function public.mr_room(p_room text, me uuid) returns text
+language plpgsql stable security definer set search_path = public as $$
+declare u uuid;
+begin
+  if p_room = &#x27;global&#x27; then return &#x27;global&#x27;; end if;
+  begin u := p_room::uuid; exception when others then raise exception &#x27;sala invalida&#x27;; end;
+  if not exists (select 1 from public.mr_friends where a = least(u, me) and b = greatest(u, me) and status = &#x27;ok&#x27;) then
+    raise exception &#x27;voces precisam ser amigos para conversar&#x27;; end if;
+  return &#x27;dm:&#x27; || least(u, me)::text || &#x27;:&#x27; || greatest(u, me)::text;
+end $$;
+
+create or replace function public.mr_chat_send(p_room text, p_msg text) returns json
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); r text; m text; p public.mr_profiles;
+begin
+  if me is null then raise exception &#x27;login&#x27;; end if;
+  if public.mr_banned(me) then raise exception &#x27;conta suspensa&#x27;; end if;
+  r := public.mr_room(p_room, me);
+  perform public.mr_prof_ensure(me);
+  select * into p from public.mr_profiles where user_id = me for update;
+  if p.mute_until is not null and p.mute_until &gt; now() then
+    raise exception &#x27;chat bloqueado por % min por ofensas&#x27;, ceil(extract(epoch from p.mute_until - now()) / 60)::int; end if;
+  m := trim(regexp_replace(coalesce(p_msg, &#x27;&#x27;), &#x27;[\r\n\t]+&#x27;, &#x27; &#x27;, &#x27;g&#x27;));
+  if m = &#x27;&#x27; then raise exception &#x27;mensagem vazia&#x27;; end if;
+  if length(m) &gt; 200 then raise exception &#x27;mensagem muito longa (max 200)&#x27;; end if;
+  if exists (select 1 from public.mr_chat where user_id = me and at &gt; now() - interval &#x27;2 seconds&#x27;) then raise exception &#x27;calma, espere um pouco&#x27;; end if;
+  if (select count(*) from public.mr_chat where user_id = me and at &gt; now() - interval &#x27;1 minute&#x27;) &gt;= 15 then raise exception &#x27;muitas mensagens, espere 1 minuto&#x27;; end if;
+  if public.mr_bad(m) then
+    if p.strikes + 1 &gt;= 3 then
+      update public.mr_profiles set strikes = 0, mute_until = now() + interval &#x27;15 minutes&#x27; where user_id = me;
+      return json_build_object(&#x27;ok&#x27;, false, &#x27;err&#x27;, &#x27;Mensagem bloqueada. Por insistir em ofensas, seu chat ficou bloqueado por 15 min.&#x27;);
+    end if;
+    update public.mr_profiles set strikes = strikes + 1 where user_id = me;
+    return json_build_object(&#x27;ok&#x27;, false, &#x27;err&#x27;, &#x27;Mensagem bloqueada: xingamentos e preconceito não são permitidos (aviso &#x27; || (p.strikes + 1) || &#x27; de 3).&#x27;);
+  end if;
+  insert into public.mr_chat(room, user_id, msg) values (r, me, m);
+  update public.mr_profiles set last_seen = now() where user_id = me;
+  if random() &lt; 0.02 then delete from public.mr_chat where at &lt; now() - interval &#x27;3 days&#x27;; end if;
+  return json_build_object(&#x27;ok&#x27;, true);
+end $$;
+
+create or replace function public.mr_chat_list(p_room text, p_after bigint) returns json
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); r text;
+begin
+  if me is null then raise exception &#x27;login&#x27;; end if;
+  r := public.mr_room(p_room, me);
+  update public.mr_profiles set last_seen = now() where user_id = me and last_seen &lt; now() - interval &#x27;30 seconds&#x27;;
+  return coalesce((select json_agg(x order by x.id) from (
+    select c.id, c.user_id as uid, coalesce(pr.nick, &#x27;Jogador&#x27;) as nick, coalesce(pr.chr, &#x27;&#x27;) as chr, coalesce(pr.frame, &#x27;&#x27;) as frame,
+      c.msg, c.at, c.user_id = me as me
+    from public.mr_chat c left join public.mr_profiles pr on pr.user_id = c.user_id
+    where c.room = r and c.id &gt; coalesce(p_after, 0) and not public.mr_banned(c.user_id)
+    order by c.id desc limit 60) x), &#x27;[]&#x27;::json);
+end $$;
+
+-- ranking PvP agora envia o id (para abrir o perfil ao tocar no nome)
+create or replace function public.mr_pvp_ranking() returns json
+language plpgsql security definer set search_path = public as $$
+declare sid int; s public.mr_seasons; me uuid := auth.uid();
+begin
+  sid := public.mr_tick();
+  perform public.mr_pvp_settle_old();
+  select * into s from public.mr_seasons where id = sid;
+  return json_build_object(
+    &#x27;season&#x27;, s.id, &#x27;ends_at&#x27;, s.ends_at, &#x27;now&#x27;, now(),
+    &#x27;top&#x27;, coalesce((select json_agg(x order by x.tier desc, x.rating desc, x.wins desc) from (
+        select user_id as id, (user_id = me) as me, nick, tier, rating, wins, losses
+        from public.mr_pvp_players where wins + losses &gt; 0
+        order by tier desc, rating desc, wins desc, updated_at asc limit 30) x), &#x27;[]&#x27;::json),
+    &#x27;mine&#x27;, (select json_build_object(&#x27;rating&#x27;, d.rating, &#x27;wins&#x27;, d.wins, &#x27;losses&#x27;, d.losses, &#x27;tier&#x27;, d.tier, &#x27;ws&#x27;, d.ws, &#x27;ls&#x27;, d.ls,
+        &#x27;pos&#x27;, (select count(*) + 1 from public.mr_pvp_players d2 where d2.wins + d2.losses &gt; 0 and (d2.tier &gt; d.tier or (d2.tier = d.tier and d2.rating &gt; d.rating))))
+        from public.mr_pvp_players d where d.user_id = me),
+    &#x27;prize&#x27;, coalesce((select sum(coins) from public.mr_rewards where user_id = me and not claimed), 0));
+end $$;
+
+-- quem já está no Mestre hoje ganha a contagem e a moldura
+insert into public.mr_profiles(user_id, code)
+  select u, upper(substr(md5(u::text || random()::text), 1, 6)) from (
+    select user_id u from public.mr_rank_decks union select user_id from public.mr_pvp_players) z
+  where not exists (select 1 from public.mr_profiles where user_id = z.u)
+  on conflict do nothing;
+update public.mr_profiles p set mestre_dk = greatest(mestre_dk, 1), best_dk = greatest(best_dk, d.tier)
+  from public.mr_rank_decks d where d.user_id = p.user_id and d.tier &gt;= 9;
+update public.mr_profiles p set mestre_pv = greatest(mestre_pv, 1), best_pv = greatest(best_pv, d.tier)
+  from public.mr_pvp_players d where d.user_id = p.user_id and d.tier &gt;= 9;
+
+-- permissões: o jogo só chama estas funções; tabelas ficam trancadas
+revoke execute on function public.mr_norm(text) from public, anon, authenticated;
+revoke execute on function public.mr_bad(text) from public, anon, authenticated;
+revoke execute on function public.mr_prof_ensure(uuid) from public, anon, authenticated;
+revoke execute on function public.mr_prof_track() from public, anon, authenticated;
+revoke execute on function public.mr_pub(public.mr_profiles, uuid) from public, anon, authenticated;
+revoke execute on function public.mr_room(text, uuid) from public, anon, authenticated;
+revoke execute on function public.mr_me(text, text, int, int) from public, anon;
+revoke execute on function public.mr_profile(uuid) from public;
+revoke execute on function public.mr_set_frame(text) from public, anon;
+revoke execute on function public.mr_friend_add(text) from public, anon;
+revoke execute on function public.mr_friend_answer(uuid, boolean) from public, anon;
+revoke execute on function public.mr_friend_add_id(uuid) from public, anon;
+grant execute on function public.mr_friend_add_id(uuid) to authenticated;
+revoke execute on function public.mr_friends_list() from public, anon;
+revoke execute on function public.mr_chat_send(text, text) from public, anon;
+revoke execute on function public.mr_chat_list(text, bigint) from public, anon;
+grant execute on function public.mr_me(text, text, int, int) to authenticated;
+grant execute on function public.mr_profile(uuid) to anon, authenticated;
+grant execute on function public.mr_set_frame(text) to authenticated;
+grant execute on function public.mr_friend_add(text) to authenticated;
+grant execute on function public.mr_friend_answer(uuid, boolean) to authenticated;
+grant execute on function public.mr_friends_list() to authenticated;
+grant execute on function public.mr_chat_send(text, text) to authenticated;
+grant execute on function public.mr_chat_list(text, bigint) to authenticated;
+grant execute on function public.mr_pvp_ranking() to anon, authenticated;
+
+select case when count(*) = 0 then &#x27;AMIGOS, PERFIL E CHAT ATIVADOS&#x27; else &#x27;ATENCAO, tabela sem protecao: &#x27; || string_agg(tablename, &#x27;, &#x27;) end as resultado
+from pg_tables where schemaname = &#x27;public&#x27; and not rowsecurity;
+</pre>
+<script>document.getElementById('b').onclick=async()=>{const t=document.getElementById('s').textContent;try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove()}document.getElementById('ok').textContent='✅ Copiado! Agora cole no SQL Editor do Supabase.'}</script></body></html>
