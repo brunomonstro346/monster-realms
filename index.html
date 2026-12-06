@@ -1943,7 +1943,7 @@ document.addEventListener('fullscreenchange',()=>{setTimeout(()=>{try{window.dis
 </script>
 <script>
 /* ===== Guarda Guardião/baralho/arena + versão ===== */
-const MR_VER='2026.12.05-i';
+const MR_VER='2026.12.05-j';
 function selSave(){try{PF.chr=CHR;PF.del=DEL;PF.arn=ARN;pfSave()}catch(e){}}
 function selLoad(src){try{const p=src||PF;if(p.chr&&CHS[p.chr])CHR=p.chr;if(p.del&&DNK.includes(p.del))DEL=p.del;else if(p.chr&&CHS[p.chr])DEL=CHS[CHR].el;if(typeof p.arn==='number')ARN=p.arn;DK=loadDeck()}catch(e){}}
 selLoad();try{render()}catch(e){}
@@ -2460,7 +2460,7 @@ shopScreen=function(A){const items=shopItems();
 {const o=act0;act0=function(k,i){
  if(k==='rkt'){RKT=+i===1?'pvp':'deck';msg='';if(RKT==='pvp'&&!PV.d)pvLoad();else if(RKT==='deck'&&!RK.d)rkLoad();return render()}
  if(k==='rkq'){if(!ACC.u){msg='Entre com Google em ⚙️ Configurações para jogar ranqueada.';return render()}scr='online';NET.msg='';msg='';render();return onlQuick()}
- if(k==='shv'){SHV=String(i||'')==='0'?'':String(i);msg='';uiSfx('pick');return render()}
+ if(k==='shv'){SHV=(i==null||+i===0)?'':String(+i);msg='';uiSfx('pick');return render()}
  if(k==='shop')SHV='';
  const r=o(k,i);
  if(k==='rank'){RKT=RKT||'deck';if(RKT==='pvp')pvLoad()}
