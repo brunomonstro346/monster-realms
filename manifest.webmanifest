@@ -3,7 +3,7 @@
   "short_name": "Monster Realms",
   "description": "Jogo de cartas com monstros, duelos ao vivo e ranking.",
   "lang": "pt-BR",
-  "start_url": "./",
+  "start_url": "./?app=1",
   "scope": "./",
   "id": "./",
   "display": "fullscreen",

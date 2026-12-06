@@ -14,10 +14,15 @@
 #instHelp button{width:100%;padding:12px;border:0;border-radius:12px;background:linear-gradient(180deg,#ffd76a,#f0a020);font:800 16px sans-serif;color:#2a1600;margin-top:6px}
 </style><script>/* ===== Instalar como aplicativo ===== */
 (function(){
- let DP=null;const sa=()=>matchMedia('(display-mode: standalone)').matches||(matchMedia('(display-mode: fullscreen)').matches&&!document.fullscreenElement&&!document.webkitFullscreenElement)||navigator.standalone===true;
+ let DP=null;
+ const mm=q=>{try{return matchMedia(q).matches}catch(e){return false}};
+ const APP0=mm('(display-mode: standalone)')||mm('(display-mode: fullscreen)')||mm('(display-mode: minimal-ui)')||navigator.standalone===true||/[?&]app=1/.test(location.search);
+ const inst=()=>{try{return localStorage.getItem('app_inst')==='1'}catch(e){return false}};
+ if(APP0){try{localStorage.setItem('app_inst','1')}catch(e){}}
+ const sa=()=>APP0||inst()||mm('(display-mode: standalone)');
  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
  if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
- addEventListener('beforeinstallprompt',e=>{e.preventDefault();DP=e;upd()});
+ addEventListener('beforeinstallprompt',e=>{e.preventDefault();DP=e;if(!APP0){try{localStorage.removeItem('app_inst')}catch(x){}}upd()});
  addEventListener('appinstalled',()=>{DP=null;try{localStorage.setItem('app_inst','1')}catch(e){}upd()});
  function help(){const d=document.createElement('div');d.id='instHelp';
   d.innerHTML=`<div class="ip"><div class="it">📲 Instalar o jogo</div>${ios?
@@ -30,7 +35,7 @@
  function btn(){if(sa())return null;const b=document.createElement('button');b.className='instBtn';b.innerHTML='📲 Instalar app no celular';b.onclick=go;return b}
  function upd(){document.querySelectorAll('.instBtn').forEach(b=>{if(sa())b.remove()})}
  /* botão nas Configurações e no lobby */
- function chk(){if(sa())return;const app=document.getElementById('app');if(!app)return;
+ function chk(){if(sa()){document.querySelectorAll('.instBtn').forEach(b=>b.remove());return}const app=document.getElementById('app');if(!app)return;
   if(typeof scr!=='undefined'&&(scr==='cfg'||scr==='lobby'||scr==='menu')&&!app.querySelector('.instBtn')){const b=btn();if(!b)return;
    if(scr==='cfg'){b.classList.add('cfgI');const t=app.querySelector('.mt-c');if(t&&t.parentNode)t.parentNode.insertBefore(b,t);else app.appendChild(b)}
    else{b.classList.add('lobI');app.appendChild(b)}}}
@@ -1975,7 +1980,7 @@ document.addEventListener('fullscreenchange',()=>{setTimeout(()=>{try{window.dis
 </script>
 <script>
 /* ===== Guarda Guardião/baralho/arena + versão ===== */
-const MR_VER='2026.12.06-t';
+const MR_VER='2026.12.06-u';
 function selSave(){try{PF.chr=CHR;PF.del=DEL;PF.arn=ARN;pfSave()}catch(e){}}
 function selLoad(src){try{const p=src||PF;if(p.chr&&CHS[p.chr])CHR=p.chr;if(p.del&&DNK.includes(p.del))DEL=p.del;else if(p.chr&&CHS[p.chr])DEL=CHS[CHR].el;if(typeof p.arn==='number')ARN=p.arn;DK=loadDeck()}catch(e){}}
 selLoad();try{render()}catch(e){}
