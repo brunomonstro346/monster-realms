@@ -1898,7 +1898,7 @@ T.sc.traverse(o=>{const g=o.geometry&&o.geometry.parameters;if(o.isPointLight)T.
 T.lights.forEach((l,i)=>l.color.setHex(i?th.l2:th.l1));T.pl.forEach(c=>{c.material.color.setHex(th.cr);c.material.emissive.setHex(th.cr)});
 T.pt.material.color.setHex(th.pt);T.sc.fog.color.setHex(th.fog);const m=T.ru.material.map;drawRune(m.image,th.ru,th.st);m.needsUpdate=true;
 const st=document.getElementById('stage');if(st){st.style.background=arenaCss(th);st.style.backgroundBlendMode='normal'}}
-function chrScreen(A){const c=CHS[CHR],a=ABIL[CHR];A.innerHTML=`<div class="menu"><h1>Prepare o duelo</h1>${KEYS.map((k,j)=>{const q=CHS[k];return`<div class="chc ${CHR===k?'on':''}" style="--cc:${q.col}" data-k="pick" data-i="${j}"><div class="av" style="background-image:url(${bu(CHI[k].f)})"></div><div><b>${q.n}</b><small>${q.t}</small></div></div>`}).join('')}<div class="abl"><small><b>Passiva · ${a.p.n}:</b> ${a.p.d}</small><small><b>Ativa · ${a.a.n} (grátis, 2 vezes por duelo):</b> ${a.a.d}</small></div><p>Baralho</p><div class="dp">${DNK.map((e,i)=>`<button class="alt ${DEL===e?'on':''}" style="--cc:${EC[e][0]}" data-k="del" data-i="${i}">${EM[e]} ${DN[e]}</button>`).join('')}</div><p>${DLIN[DEL]} · só combina com o próprio baralho</p><button class="alt" data-k="arn">Campo: ${ARN<0?'Automático':THEMES[ARN].n}</button><button data-k="home">Confirmar</button></div>`}
+function chrScreen(A){const c=CHS[CHR],a=ABIL[CHR];A.innerHTML=`<div class="menu"><h1>Prepare o duelo</h1>${KEYS.map((k,j)=>{const q=CHS[k];return`<div class="chc ${CHR===k?'on':''}" style="--cc:${q.col}" data-k="pick" data-i="${j}"><div class="av" style="background-image:url(${bu(CHI[k].f)})"></div><div><b>${q.n}</b><small>${q.t}</small></div></div>`}).join('')}<div class="abl"><small><b>Passiva · ${a.p.n}:</b> ${a.p.d}</small><small><b>Ativa · ${a.a.n} (grátis, 2 vezes por duelo):</b> ${a.a.d}</small></div><p>Baralho</p><div class="dp">${DNK.map((e,i)=>`<button class="alt ${DEL===e?'on':''}" style="--cc:${EC[e][0]}" data-k="del" data-i="${i}">${EM[e]} ${DN[e]}</button>`).join('')}</div><p>${DLIN[DEL]} · só combina com o próprio baralho</p><button data-k="home">Confirmar</button></div>`}
 const tleft=()=>G&&G.dl?Math.max(0,Math.ceil((G.dl-Date.now())/1000)):TLIM;
 setInterval(()=>{if(scr!=='game'||!G||G.over||PAUSE)return;const el=document.getElementById('tm');
 if(G.t!==0||busy||G.guide){if(el){el.textContent='⏱ --';el.className=''}return}
@@ -1982,7 +1982,7 @@ document.addEventListener('fullscreenchange',()=>{setTimeout(()=>{try{window.dis
 </script>
 <script>
 /* ===== Guarda Guardião/baralho/arena + versão ===== */
-const MR_VER='2026.12.06-y-passe-teste';
+const MR_VER='2026.12.06-z2-passe-teste';
 function selSave(){try{PF.chr=CHR;PF.del=DEL;PF.arn=ARN;pfSave()}catch(e){}}
 function selLoad(src){try{const p=src||PF;if(p.chr&&CHS[p.chr])CHR=p.chr;if(p.del&&DNK.includes(p.del))DEL=p.del;else if(p.chr&&CHS[p.chr])DEL=CHS[CHR].el;if(typeof p.arn==='number')ARN=p.arn;DK=loadDeck()}catch(e){}}
 selLoad();try{render()}catch(e){}
@@ -2954,6 +2954,51 @@ function guardInfo(s){const ch=s?OPP:CHR,c=CHS[ch],A=ABIL[ch];if(!c)return'';
  if(k==='own'||k==='en'){const m=G.p[k==='own'?0:1].f[i];if(m)show(cardInfo(m.id,m))}}}catch(e){}return r}}
 document.addEventListener('pointerdown',e=>{if(box&&!box.contains(e.target))hide()},true);
 })();
+</script>
+<style>.so-lv{margin:6px 0}.so-lv span{display:block;font-size:13px;color:#e8e2ff;margin-bottom:3px}.so-lv b{color:#ffe9a8}.fpv.fsk{background-color:#06030c!important}</style><script>/* ===== Loja sem pacotes aleatórios, Campo com as skins novas, avatar abre o perfil ===== */
+{const o=shopItems;shopItems=function(){return o().filter(it=>it.t!=='pk'&&it.t!=='fld')}}
+const fOwn=k=>{try{return (PF.rskl||[]).includes('campo:'+k)||!!(PF.bpo&&PF.bpo['campo:'+k])}catch(e){return false}};
+const fShopIx=k=>shopItems().findIndex(x=>x.t==='rsk'&&x.id==='campo:'+k);
+let FSK=null;
+fieldScreen=function(A){
+ const cur=PF.rsk&&PF.rsk.campo!=null?+PF.rsk.campo:-1,pi=FSK!=null?FSK:cur,ks=RSK.campo.map((_,k)=>k).filter(k=>fShopIx(k)>=0||fOwn(k));
+ const img=k=>bu((window.SKART&&SKART['campo'+k])||SKFIELD[k]);
+ const nm=k=>k<0?'Padrão':RSK.campo[k][0];
+ const pv=pi<0?`<div class="fpv fpv0"><div class="fsky"></div><div class="fnm">Padrão · muda com o elemento do Guardião</div></div>`
+  :`<div class="fpv fpvimg fsk" style="background:url(${bu(SKFIELD[pi])}) center 62%/128% auto no-repeat,radial-gradient(ellipse at 50% 58%,${RSK.campo[pi][1]}66,#06030c 80%)"><div class="fnm">${nm(pi)}</div></div>`;
+ let act;
+ if(pi===cur)act='<button class="fbuy on" disabled>✔ Em uso</button>';
+ else if(pi<0||fOwn(pi))act=`<button class="fbuy" data-k="fskset" data-i="${pi}">Usar este campo</button>`;
+ else{const ix=fShopIx(pi),it=shopItems()[ix];act=it?`<button class="fbuy" data-k="fskbuy" data-i="${pi}">Comprar · 🪙${it.p}</button><small class="fhint">Você tem 🪙${PF.c}.</small>`:'<small class="fhint">🔒 Exclusivo do Passe de Batalha</small>'}
+ const card=k=>{const lk=k>=0&&!fOwn(k),ix=k>=0?fShopIx(k):-1,it=ix>=0?shopItems()[ix]:null;
+  const bg=k<0?'linear-gradient(160deg,#1a1a2a,#4a4a7a)':`linear-gradient(180deg,#0000 35%,#000e 88%),url(${img(k)}) center/cover`;
+  const sub=k<0?'Automático':lk?(it?'🔒 🪙'+it.p:'🔒 Passe'):'Seu';
+  return `<button class="fcd ${pi===k?'on':''}" style="background:${bg}" data-k="fsk" data-i="${k}"><b>${nm(k)}</b><small>${sub}</small>${cur===k?'<i>✔ Em uso</i>':''}</button>`};
+ A.innerHTML=`<div class="menu fld"><h1>Escolha o Campo</h1><p>Toque para ver como fica a arena.</p>${msg?`<div class="mt-msg">${msg}</div>`:''}${pv}${act}<div class="fgrid">${[-1,...ks].map(card).join('')}</div><button class="alt" data-k="lobby">Voltar ao Lobby</button></div>`};
+{const o=act0;act0=function(k,i){
+ if(k==='fsk'){FSK=+i;msg='';render();return}
+ if(k==='fskset'){const v=+i;PF.rsk=PF.rsk||{};PF.rsk.campo=v<0?null:v;ARN=-1;try{selSave()}catch(e){}pfSave();FSK=null;msg='Campo escolhido: '+(v<0?'Padrão':RSK.campo[v][0])+'.';try{uiSfx('pick')}catch(e){}render();return}
+ if(k==='fskbuy'){const v=+i,ix=fShopIx(v);if(ix<0)return;const c0=PF.c;buyItem(ix);if(fOwn(v)){PF.rsk=PF.rsk||{};PF.rsk.campo=v;ARN=-1;pfSave();msg='Comprado e equipado!'}scr='field';FSK=v;render();return}
+ return o(k,i)}}
+/* na Loja, o campo comprado é escolhido só no lobby (Campo) */
+{const o=buyItem;buyItem=function(i){const it=shopItems()[i];if(it&&it.t==='rsk'&&it.id.startsWith('campo:')&&(PF.rskl||[]).includes(it.id)){FSK=+it.id.split(':')[1];scr='field';msg='Escolha o campo aqui.';return render()}return o(i)}}
+{const o=locStat;locStat=function(k){if(k==='field'){const c=PF.rsk&&PF.rsk.campo;return 'Campo: '+(c!=null&&RSK.campo[c]?RSK.campo[c][0]:'Padrão')}return o(k)}}
+/* lobby: tocar na foto abre o perfil */
+{const o=lobbyScreen;lobbyScreen=function(A){o(A);try{const av=A.querySelector('.lhud .lav');if(av){av.setAttribute('data-k','prof');av.setAttribute('data-i','me');av.title='Meu perfil'}}catch(e){}}}
+/* perfil: funciona sem login e mostra nível */
+function myLocalProf(){const st=PF.st||{};return{id:'me',code:'—',nick:(PF.nick||CHS[CHR].n).slice(0,14),chr:CHR,frame:PF.frame||'',games:st.play||0,gw:st.win||0,dk_w:0,dk_l:0,pv_w:0,pv_l:0,mestre_dk:0,mestre_pv:0,tier_dk:null,tier_pv:null,online:true,me:true,since:PF.t0||Date.now(),local:true}}
+{const o=profLoad;profLoad=async function(id){const me=id==='me'||(ACC.u&&id===ACC.u.id);
+ if(me&&!ACC.u){PROF.id='me';PROF.err='';PROF.busy=false;PROF.d=myLocalProf();return render()}
+ await o(id);if(me&&!PROF.d){PROF.d=myLocalProf();PROF.err='';render()}}}
+{const o=profScreen;profScreen=function(A){o(A);try{const d=PROF.d;if(!d||!d.me)return;const top=A.querySelector('.so-ph');if(!top)return;
+ const wl=lvInfo(PF.wx||0,WORLD_MAX,1),cl=lvInfo((PF.cx||{})[CHR]||0,CHR_MAX,0),pc=x=>x.need?Math.round(100*x.rem/x.need):100;
+ let h=`<div class="rk2-card"><b style="color:#ffe9a8">⭐ Níveis</b>
+  <div class="so-lv"><span>🌍 Nível de conta <b>${wl.L}</b></span><div class="mprog"><i style="width:${pc(wl)}%"></i></div></div>
+  <div class="so-lv"><span>🏅 ${CHS[CHR].n} · Nível <b>${cl.L}</b></span><div class="mprog"><i style="width:${pc(cl)}%"></i></div></div>
+  <span class="rk2-small">🪙 ${PF.c} moedas · 🏰 Torre: andar ${Math.floor((PF.tp||0)/3)+1}</span>
+  <div class="so-btns" style="margin-top:6px"><button class="rk2-btn sm alt" data-k="chr">🧙 Trocar Guardião</button><button class="rk2-btn sm alt" data-k="rank">🏆 Ver ranking</button></div></div>`;
+ if(d.local)h+=`<div class="rk2-card"><span class="rk2-small" style="color:#ffb86b">Entre com sua conta Google para salvar o progresso, ter ID de jogador e aparecer no ranking.</span><button class="rk2-btn" data-k="cfg">⚙️ Entrar com Google</button></div>`;
+ top.insertAdjacentHTML('afterend',h)}catch(e){}}}
 </script>
 <style>.bptest{position:sticky;top:0;z-index:5;background:#c0392bee;color:#fff;font:800 12px sans-serif;text-align:center;padding:6px;border-radius:10px;margin-bottom:6px}
 .bphead .bpt{font:900 26px sans-serif;color:#ffe7a3;text-shadow:0 0 12px #ffb84d;text-align:center}
