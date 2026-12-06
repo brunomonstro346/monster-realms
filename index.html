@@ -1943,7 +1943,7 @@ document.addEventListener('fullscreenchange',()=>{setTimeout(()=>{try{window.dis
 </script>
 <script>
 /* ===== Guarda Guardião/baralho/arena + versão ===== */
-const MR_VER='2026.12.06-r';
+const MR_VER='2026.12.06-s';
 function selSave(){try{PF.chr=CHR;PF.del=DEL;PF.arn=ARN;pfSave()}catch(e){}}
 function selLoad(src){try{const p=src||PF;if(p.chr&&CHS[p.chr])CHR=p.chr;if(p.del&&DNK.includes(p.del))DEL=p.del;else if(p.chr&&CHS[p.chr])DEL=CHS[CHR].el;if(typeof p.arn==='number')ARN=p.arn;DK=loadDeck()}catch(e){}}
 selLoad();try{render()}catch(e){}
@@ -2023,7 +2023,7 @@ rkChallenge=async function(i){const d=RK.list&&RK.list[i];if(!d||d.me)return;
  catch(e){RK.busy=false;RK.err='Não foi possível desafiar. '+rkMsgErr(e);render()}};
 rkResult=async function(R,w){let t='';
  try{const r=await rpc('mr_finish_match',{p_match:R.match,p_win:!!w});
-  if(!r)t='';else if(r.void)t='Partida rápida demais: não valeu pontos.';else if(r.farm)t='Sem pontos: você já venceu esse deck 3 vezes hoje.';
+  if(!r)t='';else if(r.cap)t='Limite de 25 vitórias ranqueadas por dia: esta não valeu pontos. Volte amanhã!';else if(r.void)t='Partida rápida demais: não valeu pontos.';else if(r.farm)t='Sem pontos: você já venceu esse deck 3 vezes hoje.';
   else t=(r.delta>=0?'+':'')+r.delta+' pontos na ranqueada (total '+r.rating+').'}
  catch(e){t='Resultado não registrado: '+rkMsgErr(e)}
  RK.last=t;if(G&&G.rk){G.rkm=t;render()}};
@@ -2461,7 +2461,7 @@ rankScreen=function(A){
 /* resultado da ranqueada de baralhos com a liga */
 rkResult=async function(R,w){let t='';const old=RK.d&&RK.d.mine?RK.d.mine.tier:null;
  try{const r=await rpc('mr_finish_match',{p_match:R.match,p_win:!!w});
-  if(!r)t='';else if(r.void)t='Partida rápida demais: não valeu pontos.';else if(r.farm)t='Sem pontos: você já venceu esse deck 3 vezes hoje.';
+  if(!r)t='';else if(r.cap)t='Limite de 25 vitórias ranqueadas por dia: esta não valeu pontos. Volte amanhã!';else if(r.void)t='Partida rápida demais: não valeu pontos.';else if(r.farm)t='Sem pontos: você já venceu esse deck 3 vezes hoje.';
   else t=(r.delta>=0?'+':'')+r.delta+' pontos.'+tierMsg(r,old)}
  catch(e){t='Resultado não registrado: '+rkMsgErr(e)}
  RK.last=t;if(G&&G.rk){G.rkm=t;render()}};

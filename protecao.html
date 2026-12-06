@@ -1,0 +1,257 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SQL de proteção</title>
+<style>body{margin:0;font-family:system-ui;background:#111;color:#eee;padding:16px}button{width:100%;padding:18px;font-size:20px;font-weight:700;border:0;border-radius:12px;background:#ffb300;color:#111;margin-bottom:12px}pre{white-space:pre-wrap;font-size:11px;background:#000;padding:10px;border-radius:8px;max-height:60vh;overflow:auto}#ok{text-align:center;color:#6f6;font-size:18px;min-height:24px}</style></head><body>
+<button id="b">📋 COPIAR SQL DE PROTEÇÃO</button><div id="ok"></div><pre id="s">-- MONSTER REALMS - PROTEÇÃO CONTRA TRAPAÇA (rode DEPOIS do ligas.sql)
+-- Supabase &gt; SQL Editor &gt; New query &gt; cole tudo &gt; Run  (tradução do Chrome DESLIGADA)
+-- Pode rodar mais de uma vez sem problema.
+
+-- 1) Lista de contas banidas
+create table if not exists public.mr_bans(
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  reason text, at timestamptz not null default now());
+alter table public.mr_bans enable row level security;
+revoke all on public.mr_bans from anon, authenticated;
+
+create or replace function public.mr_banned(u uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists(select 1 from public.mr_bans where user_id = u) $$;
+
+-- 2) Conta banida não entra no ranking nem começa partida ranqueada
+create or replace function public.mr_ban_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_table_name = &#x27;mr_matches&#x27; then
+    if public.mr_banned(new.challenger) then raise exception &#x27;conta suspensa por suspeita de trapaca&#x27;; end if;
+  elsif tg_table_name = &#x27;mr_pvp_matches&#x27; then
+    if public.mr_banned(new.a) then raise exception &#x27;conta suspensa por suspeita de trapaca&#x27;; end if;
+    if public.mr_banned(new.b) then raise exception &#x27;oponente suspenso, procure outro duelo&#x27;; end if;
+  else
+    if public.mr_banned(new.user_id) then
+      if auth.uid() is not null and new.user_id &lt;&gt; auth.uid() then raise exception &#x27;oponente suspenso, procure outro duelo&#x27;; end if;
+      raise exception &#x27;conta suspensa por suspeita de trapaca&#x27;; end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists mr_ban_guard on public.mr_matches;
+create trigger mr_ban_guard before insert on public.mr_matches for each row execute function public.mr_ban_guard();
+drop trigger if exists mr_ban_guard on public.mr_pvp_matches;
+create trigger mr_ban_guard before insert on public.mr_pvp_matches for each row execute function public.mr_ban_guard();
+drop trigger if exists mr_ban_guard on public.mr_rank_decks;
+create trigger mr_ban_guard before insert on public.mr_rank_decks for each row execute function public.mr_ban_guard();
+drop trigger if exists mr_ban_guard on public.mr_pvp_players;
+create trigger mr_ban_guard before insert on public.mr_pvp_players for each row execute function public.mr_ban_guard();
+
+-- 3) Regras mais duras: vitória com menos de 90 s não vale; no máximo 25 vitórias que contam por dia em cada modo
+create or replace function public.mr_settle(p_match uuid, p_win boolean) returns json
+language plpgsql security definer set search_path = public as $$
+declare m public.mr_matches; a public.mr_rank_decks; b public.mr_rank_decks;
+  ea float; da int; db int; farm int := 0; st record;
+begin
+  select * into m from public.mr_matches where id = p_match for update;
+  if m.id is null or m.finished_at is not null then return null; end if;
+  if public.mr_banned(m.challenger) then
+    update public.mr_matches set finished_at = now(), result = &#x27;void&#x27;, delta = 0 where id = m.id;
+    return json_build_object(&#x27;delta&#x27;, 0, &#x27;void&#x27;, true, &#x27;ban&#x27;, true);
+  end if;
+  if p_win and now() - m.started_at &lt; interval &#x27;90 seconds&#x27; then
+    update public.mr_matches set finished_at = now(), result = &#x27;void&#x27;, delta = 0 where id = m.id;
+    return json_build_object(&#x27;delta&#x27;, 0, &#x27;void&#x27;, true);
+  end if;
+  if p_win and (select count(*) from public.mr_matches where challenger = m.challenger and result = &#x27;win&#x27;
+      and finished_at &gt; now() - interval &#x27;1 day&#x27;) &gt;= 25 then
+    update public.mr_matches set finished_at = now(), result = &#x27;cap&#x27;, delta = 0 where id = m.id;
+    return json_build_object(&#x27;delta&#x27;, 0, &#x27;cap&#x27;, true);
+  end if;
+  select * into a from public.mr_rank_decks where user_id = m.challenger for update;
+  select * into b from public.mr_rank_decks where user_id = m.defender for update;
+  if a.user_id is null then
+    update public.mr_matches set finished_at = now(), result = &#x27;void&#x27;, delta = 0 where id = m.id;
+    return json_build_object(&#x27;delta&#x27;, 0, &#x27;void&#x27;, true);
+  end if;
+  ea := 1.0 / (1.0 + power(10.0, (coalesce(b.rating, 1000) - a.rating) / 400.0));
+  da := round(32 * ((case when p_win then 1 else 0 end) - ea));
+  if p_win then
+    select count(*) into farm from public.mr_matches
+      where challenger = m.challenger and defender = m.defender and result = &#x27;win&#x27;
+        and finished_at &gt; now() - interval &#x27;1 day&#x27;;
+    if farm &gt;= 3 then da := 0; elsif da &lt; 1 then da := 1; end if;
+  elsif da &gt; -1 then da := -1;
+  end if;
+  db := -round(da / 2.0);
+  select * into st from public.mr_tier_step(a.tier, a.ws, a.ls, p_win);
+  if farm &gt;= 3 then st.tier := a.tier; st.ws := a.ws; st.ls := a.ls; end if;
+  update public.mr_rank_decks set rating = greatest(0, rating + da),
+    wins = wins + (case when p_win then 1 else 0 end), losses = losses + (case when p_win then 0 else 1 end),
+    tier = st.tier, ws = st.ws, ls = st.ls
+    where user_id = a.user_id;
+  if b.user_id is not null then
+    update public.mr_rank_decks set rating = greatest(0, rating + db),
+      wins = wins + (case when p_win then 0 else 1 end), losses = losses + (case when p_win then 1 else 0 end)
+      where user_id = b.user_id;
+  end if;
+  update public.mr_matches set finished_at = now(), result = case when p_win then &#x27;win&#x27; else &#x27;loss&#x27; end, delta = da
+    where id = m.id;
+  return json_build_object(&#x27;delta&#x27;, da, &#x27;rating&#x27;, greatest(0, a.rating + da), &#x27;farm&#x27;, farm &gt;= 3,
+    &#x27;tier&#x27;, st.tier, &#x27;ws&#x27;, st.ws, &#x27;ls&#x27;, st.ls, &#x27;up&#x27;, st.tier &gt; a.tier, &#x27;down&#x27;, st.tier &lt; a.tier);
+end $$;
+
+create or replace function public.mr_pvp_apply(p_match uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare m public.mr_pvp_matches; pa public.mr_pvp_players; pb public.mr_pvp_players;
+  winner uuid; loser uuid; ea float; d int; farm int; st record; ok boolean;
+begin
+  select * into m from public.mr_pvp_matches where id = p_match for update;
+  if m.id is null or m.finished_at is not null then return; end if;
+  -- quem ganhou: os dois relatos precisam bater; com um relato só, vale se a partida já acabou há 10 min
+  if m.a_res is not null and m.b_res is not null then
+    if m.a_res = m.b_res then
+      update public.mr_pvp_matches set finished_at = now(), result = &#x27;void&#x27; where id = m.id; return; end if;
+    winner := case when m.a_res = &#x27;win&#x27; then m.a else m.b end;
+  elsif m.a_res is not null or m.b_res is not null then
+    if now() - m.started_at &lt; interval &#x27;10 minutes&#x27; then return; end if;
+    if m.a_res is not null then winner := case when m.a_res = &#x27;win&#x27; then m.a else m.b end;
+    else winner := case when m.b_res = &#x27;win&#x27; then m.b else m.a end; end if;
+    if m.joined_at is null then
+      update public.mr_pvp_matches set finished_at = now(), result = &#x27;void&#x27; where id = m.id; return; end if;
+  else
+    if now() - m.started_at &lt; interval &#x27;30 minutes&#x27; then return; end if;
+    update public.mr_pvp_matches set finished_at = now(), result = &#x27;void&#x27; where id = m.id; return;
+  end if;
+  loser := case when winner = m.a then m.b else m.a end;
+  select count(*) into farm from public.mr_pvp_matches where result = &#x27;win:&#x27; || winner::text
+    and ((a = winner and b = loser) or (a = loser and b = winner)) and finished_at &gt; now() - interval &#x27;1 day&#x27;;
+  select * into pa from public.mr_pvp_players where user_id = winner for update;
+  select * into pb from public.mr_pvp_players where user_id = loser for update;
+  if pa.user_id is null or pb.user_id is null then
+    update public.mr_pvp_matches set finished_at = now(), result = &#x27;void&#x27; where id = m.id; return; end if;
+  ok := farm &lt; 3 and not public.mr_banned(winner) and not public.mr_banned(loser)
+    and (select count(*) from public.mr_pvp_matches where result = &#x27;win:&#x27; || winner::text
+         and finished_at &gt; now() - interval &#x27;1 day&#x27;) &lt; 25;
+  ea := 1.0 / (1.0 + power(10.0, (pb.rating - pa.rating) / 400.0));
+  d := greatest(1, round(32 * (1 - ea)));
+  if ok then
+    select * into st from public.mr_tier_step(pa.tier, pa.ws, pa.ls, true);
+    update public.mr_pvp_players set rating = rating + d, wins = wins + 1, tier = st.tier, ws = st.ws, ls = st.ls, updated_at = now() where user_id = winner;
+    select * into st from public.mr_tier_step(pb.tier, pb.ws, pb.ls, false);
+    update public.mr_pvp_players set rating = greatest(0, rating - d), losses = losses + 1, tier = st.tier, ws = st.ws, ls = st.ls, updated_at = now() where user_id = loser;
+  end if;
+  update public.mr_pvp_matches set finished_at = now(), result = &#x27;win:&#x27; || winner::text where id = m.id;
+end $$;
+
+create or replace function public.mr_pvp_report(p_match uuid, p_win boolean) returns json
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); m public.mr_pvp_matches; p public.mr_pvp_players;
+begin
+  if me is null then raise exception &#x27;login&#x27;; end if;
+  select * into m from public.mr_pvp_matches where id = p_match for update;
+  if m.id is null or (m.a &lt;&gt; me and m.b &lt;&gt; me) then raise exception &#x27;partida invalida&#x27;; end if;
+  if p_win and now() - m.started_at &lt; interval &#x27;90 seconds&#x27; then
+    update public.mr_pvp_matches set finished_at = now(), result = &#x27;void&#x27; where id = m.id and finished_at is null;
+    return json_build_object(&#x27;void&#x27;, true); end if;
+  if m.a = me then update public.mr_pvp_matches set a_res = coalesce(a_res, case when p_win then &#x27;win&#x27; else &#x27;loss&#x27; end) where id = m.id;
+  else update public.mr_pvp_matches set b_res = coalesce(b_res, case when p_win then &#x27;win&#x27; else &#x27;loss&#x27; end) where id = m.id; end if;
+  perform public.mr_pvp_apply(m.id);
+  select * into m from public.mr_pvp_matches where id = p_match;
+  select * into p from public.mr_pvp_players where user_id = me;
+  return json_build_object(&#x27;done&#x27;, m.finished_at is not null, &#x27;result&#x27;, m.result,
+    &#x27;tier&#x27;, p.tier, &#x27;ws&#x27;, p.ws, &#x27;ls&#x27;, p.ls, &#x27;rating&#x27;, p.rating);
+end $$;
+
+-- 4) Ferramentas só para VOCÊ (rodam no SQL Editor; o jogo não consegue chamar)
+-- Ver suspeitos:   select * from mr_suspeitos();
+-- Banir:           select mr_banir(&#x27;email@gmail.com&#x27;, &#x27;motivo&#x27;);
+-- Desbanir:        select mr_desbanir(&#x27;email@gmail.com&#x27;);
+create or replace function public.mr_suspeitos()
+returns table(email text, modo text, nick text, liga int, vitorias int, derrotas int, taxa_vitoria int,
+  vitorias_24h bigint, vitorias_rapidas_24h bigint, banido boolean)
+language sql stable security definer set search_path = public as $$
+  select u.email::text, &#x27;baralho&#x27;, d.nick, d.tier, d.wins, d.losses,
+    (100 * d.wins / greatest(1, d.wins + d.losses))::int,
+    (select count(*) from public.mr_matches x where x.challenger = d.user_id and x.result = &#x27;win&#x27; and x.finished_at &gt; now() - interval &#x27;1 day&#x27;),
+    (select count(*) from public.mr_matches x where x.challenger = d.user_id and x.result = &#x27;win&#x27; and x.finished_at &gt; now() - interval &#x27;1 day&#x27;
+       and x.finished_at - x.started_at &lt; interval &#x27;3 minutes&#x27;),
+    public.mr_banned(d.user_id)
+  from public.mr_rank_decks d join auth.users u on u.id = d.user_id
+  where d.wins &gt;= 10
+  union all
+  select u.email::text, &#x27;pvp&#x27;, p.nick, p.tier, p.wins, p.losses,
+    (100 * p.wins / greatest(1, p.wins + p.losses))::int,
+    (select count(*) from public.mr_pvp_matches x where x.result = &#x27;win:&#x27; || p.user_id::text and x.finished_at &gt; now() - interval &#x27;1 day&#x27;),
+    (select count(*) from public.mr_pvp_matches x where x.result = &#x27;win:&#x27; || p.user_id::text and x.finished_at &gt; now() - interval &#x27;1 day&#x27;
+       and x.finished_at - x.started_at &lt; interval &#x27;3 minutes&#x27;),
+    public.mr_banned(p.user_id)
+  from public.mr_pvp_players p join auth.users u on u.id = p.user_id
+  where p.wins &gt;= 10
+  order by 9 desc, 7 desc $$;
+
+create or replace function public.mr_banir(p_email text, p_motivo text default &#x27;trapaca&#x27;) returns text
+language plpgsql security definer set search_path = public as $$
+declare u uuid;
+begin
+  select id into u from auth.users where lower(email) = lower(trim(p_email));
+  if u is null then return &#x27;Email nao encontrado: &#x27; || p_email; end if;
+  insert into public.mr_bans(user_id, reason) values (u, p_motivo) on conflict (user_id) do update set reason = excluded.reason, at = now();
+  delete from public.mr_rank_decks where user_id = u;
+  delete from public.mr_pvp_players where user_id = u;
+  delete from public.mr_rewards where user_id = u and not claimed;
+  return &#x27;Banido e removido dos rankings: &#x27; || p_email;
+end $$;
+
+create or replace function public.mr_desbanir(p_email text) returns text
+language plpgsql security definer set search_path = public as $$
+declare u uuid;
+begin
+  select id into u from auth.users where lower(email) = lower(trim(p_email));
+  if u is null then return &#x27;Email nao encontrado: &#x27; || p_email; end if;
+  delete from public.mr_bans where user_id = u;
+  return &#x27;Desbanido: &#x27; || p_email || &#x27; (comeca do zero no ranking)&#x27;;
+end $$;
+
+revoke execute on function public.mr_banned(uuid) from public, anon, authenticated;
+revoke execute on function public.mr_ban_guard() from public, anon, authenticated;
+revoke execute on function public.mr_suspeitos() from public, anon, authenticated;
+revoke execute on function public.mr_banir(text, text) from public, anon, authenticated;
+revoke execute on function public.mr_desbanir(text) from public, anon, authenticated;
+revoke execute on function public.mr_settle(uuid, boolean) from public, anon, authenticated;
+revoke execute on function public.mr_pvp_apply(uuid) from public, anon, authenticated;
+revoke execute on function public.mr_tier_step(int, int, int, boolean) from public, anon, authenticated;
+revoke execute on function public.mr_pvp_report(uuid, boolean) from public, anon;
+grant execute on function public.mr_pvp_report(uuid, boolean) to authenticated;
+
+-- 5) Save na nuvem: cada conta só lê e grava o PRÓPRIO save
+do $$
+declare pol record;
+begin
+  if to_regclass(&#x27;public.mr_players&#x27;) is not null then
+    execute &#x27;alter table public.mr_players enable row level security&#x27;;
+    for pol in select policyname from pg_policies where schemaname = &#x27;public&#x27; and tablename = &#x27;mr_players&#x27; loop
+      execute format(&#x27;drop policy %I on public.mr_players&#x27;, pol.policyname);
+    end loop;
+    execute &#x27;create policy mr_players_ler on public.mr_players for select to authenticated using (id = auth.uid())&#x27;;
+    execute &#x27;create policy mr_players_criar on public.mr_players for insert to authenticated with check (id = auth.uid())&#x27;;
+    execute &#x27;create policy mr_players_mudar on public.mr_players for update to authenticated using (id = auth.uid()) with check (id = auth.uid())&#x27;;
+    execute &#x27;revoke all on public.mr_players from anon&#x27;;
+    execute &#x27;revoke delete, truncate, references, trigger on public.mr_players from authenticated&#x27;;
+    execute &#x27;grant select, insert, update on public.mr_players to authenticated&#x27;;
+  end if;
+end $$;
+
+-- 6) Tabelas antigas do ranking (versão velha do jogo): trancadas
+do $$
+declare t text; pol record;
+begin
+  foreach t in array array[&#x27;ranked_decks&#x27;, &#x27;ranked_matches&#x27;] loop
+    if to_regclass(&#x27;public.&#x27; || t) is not null then
+      execute format(&#x27;alter table public.%I enable row level security&#x27;, t);
+      for pol in select policyname from pg_policies where schemaname = &#x27;public&#x27; and tablename = t loop
+        execute format(&#x27;drop policy %I on public.%I&#x27;, pol.policyname, t);
+      end loop;
+      execute format(&#x27;revoke all on public.%I from anon, authenticated&#x27;, t);
+    end if;
+  end loop;
+end $$;
+
+-- 7) Conferência final: deve mostrar &quot;TUDO PROTEGIDO&quot;
+select case when count(*) = 0 then &#x27;TUDO PROTEGIDO&#x27; else &#x27;ATENCAO, tabela sem protecao: &#x27; || string_agg(tablename, &#x27;, &#x27;) end as resultado
+from pg_tables where schemaname = &#x27;public&#x27; and not rowsecurity;
+</pre>
+<script>document.getElementById('b').onclick=async()=>{const t=document.getElementById('s').textContent;try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove()}document.getElementById('ok').textContent='✅ Copiado! Agora cole no SQL Editor do Supabase.'}</script></body></html>
