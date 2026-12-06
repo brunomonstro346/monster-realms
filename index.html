@@ -4,7 +4,39 @@
 <meta charset="utf-8">
 <meta name="theme-color" content="#000000"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#0b1020"><meta name="format-detection" content="telephone=no">
-<title>Monster Realms — protótipo</title>
+<title>Monster Realms</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-title" content="Monster Realms"><style>.instBtn{display:block;margin:8px auto;padding:12px 16px;border:0;border-radius:12px;background:linear-gradient(180deg,#7c5cff,#4a2fc0);color:#fff;font:800 15px sans-serif;box-shadow:0 3px 0 #2a1880,0 0 14px #7c5cff88;cursor:pointer}
+.instBtn.cfgI{width:100%}
+.instBtn.lobI{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:50;margin:0;padding:8px 14px;font-size:13px;opacity:.92}
+#instHelp{position:fixed;inset:0;z-index:99995;background:#05030ccc;display:flex;align-items:center;justify-content:center;padding:18px}
+#instHelp .ip{max-width:360px;width:100%;background:linear-gradient(180deg,#2a1d5a,#120c28);border:2px solid #ffcf6a;border-radius:18px;padding:18px;color:#eee;font:15px/1.4 system-ui,sans-serif}
+#instHelp .it{font:900 22px sans-serif;color:#ffe7a3;text-align:center;margin-bottom:8px}
+#instHelp p{margin:8px 0}#instHelp .is{color:#c9c2e6;font-size:13px}
+#instHelp button{width:100%;padding:12px;border:0;border-radius:12px;background:linear-gradient(180deg,#ffd76a,#f0a020);font:800 16px sans-serif;color:#2a1600;margin-top:6px}
+</style><script>/* ===== Instalar como aplicativo ===== */
+(function(){
+ let DP=null;const sa=()=>matchMedia('(display-mode: standalone)').matches||(matchMedia('(display-mode: fullscreen)').matches&&!document.fullscreenElement&&!document.webkitFullscreenElement)||navigator.standalone===true;
+ const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+ addEventListener('beforeinstallprompt',e=>{e.preventDefault();DP=e;upd()});
+ addEventListener('appinstalled',()=>{DP=null;try{localStorage.setItem('app_inst','1')}catch(e){}upd()});
+ function help(){const d=document.createElement('div');d.id='instHelp';
+  d.innerHTML=`<div class="ip"><div class="it">📲 Instalar o jogo</div>${ios?
+   '<p>1. Toque no botão <b>Compartilhar</b> (quadrado com seta ⬆️) do Safari.</p><p>2. Escolha <b>Adicionar à Tela de Início</b>.</p><p>3. Toque em <b>Adicionar</b>.</p>':
+   '<p>1. Toque nos <b>3 pontinhos ⋮</b> do Chrome, no canto de cima.</p><p>2. Toque em <b>Instalar app</b> (ou <b>Adicionar à tela inicial</b>).</p><p>3. Confirme em <b>Instalar</b>.</p>'}
+   <p class="is">O ícone do Monster Realms aparece na tela do celular e o jogo abre em tela cheia, sempre atualizado.</p><button>Entendi</button></div>`;
+  d.querySelector('button').onclick=()=>d.remove();document.body.appendChild(d)}
+ async function go(){if(DP){DP.prompt();try{const r=await DP.userChoice;if(r&&r.outcome==='accepted')DP=null}catch(e){}upd();return}help()}
+ window.mrInstall=go;
+ function btn(){if(sa())return null;const b=document.createElement('button');b.className='instBtn';b.innerHTML='📲 Instalar app no celular';b.onclick=go;return b}
+ function upd(){document.querySelectorAll('.instBtn').forEach(b=>{if(sa())b.remove()})}
+ /* botão nas Configurações e no lobby */
+ function chk(){if(sa())return;const app=document.getElementById('app');if(!app)return;
+  if(typeof scr!=='undefined'&&(scr==='cfg'||scr==='lobby'||scr==='menu')&&!app.querySelector('.instBtn')){const b=btn();if(!b)return;
+   if(scr==='cfg'){b.classList.add('cfgI');const t=app.querySelector('.mt-c');if(t&&t.parentNode)t.parentNode.insertBefore(b,t);else app.appendChild(b)}
+   else{b.classList.add('lobI');app.appendChild(b)}}}
+ setInterval(chk,700);
+})();
+</script>
 <style>
 :root{--bg:#f3efe6;--fg:#1d1b16;--card:#fffaf0;--mut:#6b6558;--acc:#b4491f;--ok:#2f8f4e;--bad:#c0392b;--line:#d8d0bd;--tgt:#e8a400;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -1943,7 +1975,7 @@ document.addEventListener('fullscreenchange',()=>{setTimeout(()=>{try{window.dis
 </script>
 <script>
 /* ===== Guarda Guardião/baralho/arena + versão ===== */
-const MR_VER='2026.12.06-s';
+const MR_VER='2026.12.06-t';
 function selSave(){try{PF.chr=CHR;PF.del=DEL;PF.arn=ARN;pfSave()}catch(e){}}
 function selLoad(src){try{const p=src||PF;if(p.chr&&CHS[p.chr])CHR=p.chr;if(p.del&&DNK.includes(p.del))DEL=p.del;else if(p.chr&&CHS[p.chr])DEL=CHS[CHR].el;if(typeof p.arn==='number')ARN=p.arn;DK=loadDeck()}catch(e){}}
 selLoad();try{render()}catch(e){}
