@@ -995,7 +995,7 @@ function tossNew(){return{st:'call',caller:Math.random()<.5?0:1,call:null,res:nu
 function tossAI(){setTimeout(()=>{const T=G.toss;if(!T||T.st!=='call')return;T.call=Math.random()<.5?'cara':'coroa';render();setTimeout(()=>tossFlip(),900)},1000)}
 function tossFlip(){const T=G.toss;if(!T)return;T.st='flip';render();setTimeout(()=>{const T2=G.toss;if(!T2)return;T2.res=Math.random()<.5?'cara':'coroa';T2.win=T2.call===T2.res?T2.caller:1-T2.caller;T2.st='res';render()},1700)}
 function tossGo(){const T=G.toss;if(!T||T.st!=='res')return;G.toss=null;if(T.win===0){busy=false;G.t=0;startTurn(0);G.log='Você começa!';render()}else aiFirst()}
-async function aiFirst(){busy=true;G.t=1;startTurn(1);G.log='Adversário começa!';render();await sleep(700);await aiPlay();if(!G.over){G.t=0;busy=false;startTurn(0);G.log='Sua vez!'}busy=false;render()}
+async function aiFirst(){busy=true;G.t=1;startTurn(1);G.log='Adversário começa!';render();const g0=G;await sleep(700);await aiPlay();if(G!==g0)return;if(!G.over){G.t=0;busy=false;startTurn(0);G.log='Sua vez!'}busy=false;render()}
 function tossHtml(){const T=G.toss;if(!T)return '';
 let body;
 if(T.st==='call'){body=T.caller===0?`<p>Escolha um lado da moeda</p><div class="psr"><button class="alt" data-k="tossC" data-i="0">Cara</button><button class="alt" data-k="tossK" data-i="0">Coroa</button></div>`:(T.call?`<p>O adversário escolheu <b>${T.call}</b>. Girando...</p>`:`<p>O adversário está escolhendo o lado...</p>`)}
@@ -1065,7 +1065,7 @@ if(sel.stuck)return say('Congelado: só pode defender.');
 if(sel.def)return say('Em defesa não pode atacar. Troque para ataque e ele já pode atacar neste turno.');
 if(k==='eg'&&!canHitG(0))return say('Destrua os monstros inimigos antes de atacar o Guardião.');
 attack(0,sel,t);sel=null;return say('Ataque!')}}
-async function endTurn(){tone(400,300,.15,'triangle',.12);sel=pend=null;busy=true;G.t=1;startTurn(1);G.log='Vez do adversário...';render();await sleep(700);await aiPlay();
+async function endTurn(){tone(400,300,.15,'triangle',.12);sel=pend=null;busy=true;G.t=1;startTurn(1);G.log='Vez do adversário...';render();const g0=G;await sleep(700);await aiPlay();if(G!==g0)return;
 if(!G.over){G.t=0;busy=false;startTurn(0);G.log='Sua vez!'}busy=false;render()}
 function aiSpell(id){const p=G.p[1],e=G.p[0];
 if(id==='chm'){const k=e.f.find(m=>m.hp<=2&&!m.veil);if(k)return{s:6,t:{s:0,m:k}};if(e.hp<=2)return{s:20,t:{s:0,m:null}};return false}
@@ -1083,14 +1083,14 @@ if(id==='ben')return(p.f.some(x=>x.hp<x.mh)||p.hp<=24)?{s:3}:false;
 if(id==='rai'){const k=e.f.filter(m=>!m.veil).sort((a,b)=>a.hp-b.hp)[0];return k?{s:k.hp<=3?7:3,t:{s:0,m:k}}:{s:2,t:{s:0,m:null}}}
 if(id==='cha')return p.hand.length<=4?{s:2}:false;
 if(id==='mur'||id==='veu')return p.f.length&&e.f.length?{s:1,t:{s:1,m:p.f[0]}}:false;return false}
-async function aiPlay(){const p=G.p[1],e=G.p[0];let again=true;
-while(again&&!G.over){again=false;const o=[];
+async function aiPlay(){const p=G.p[1],e=G.p[0],g0=G;let again=true;
+while(again&&!G.over&&G===g0){again=false;const o=[];
 p.hand.forEach((id,i)=>{const c=C[id];if(c.c>p.ess)return;
 if(c.t==='m'){if(p.f.length<4)o.push({i,s:c.c+c.a/2+(c.pa?1:0)})}else{const r=aiSpell(id);if(r)o.push({i,s:r.s,t:r.t})}});
 if(o.length){o.sort((a,b)=>b.s-a.s);const x=o[0],id=p.hand[x.i];
 if(C[id].t==='m')summon(1,x.i,C[id].g>C[id].a);else cast(1,x.i,x.t||null);
 G.log='Adversário usou '+C[id].n+'.';again=true;render();await sleep(C[id].t==='m'?1600:800)}}
-for(const m of [...p.f]){if(G.over)break;if(m.hp<=0||!ready(m)||m.stuck)continue;
+for(const m of [...p.f]){if(G.over||G!==g0)break;if(m.hp<=0||!ready(m)||m.stuck)continue;
 const mv=G.tc>=(m.bt||0)+2&&m.pmv!==G.tc;if(m.def&&!mv)continue;
 const A=C[m.id],o=[];
 {e.f.forEach(t=>{const B=C[t.id],d=Math.max(1,Math.floor(atk(m)*mult(A.e,B.e))-guard(t)),k=d>=t.hp;
@@ -2712,12 +2712,12 @@ shopScreen=function(A){const items=shopItems();
  let h='';
  if(!SHV){const ids=['ign','nw8','cel'].filter(k=>C[k]&&mImg(k));
   h=`<div class="shp-home">
-   <button class="shp-pan" data-k="shv" data-i="1"><div class="shp-art shp-fan">${ids.map(k=>`<img src="${bu(mImg(k))}" alt="">`).join('')}</div><h4>LOJA DE CARTAS</h4><small>Pacotes e cartas raras</small></button>
+   <button class="shp-pan" data-k="shv" data-i="1"><div class="shp-art shp-fan">${ids.map(k=>`<img src="${bu(mImg(k))}" alt="">`).join('')}</div><h4>LOJA DE CARTAS</h4><small>Cartas raras</small></button>
    <button class="shp-pan" data-k="shv" data-i="2"><div class="shp-art"><div class="shp-chest">🧰</div></div><h4>TESOUROS</h4><small>Campos, auras e skins</small></button></div>
    <p class="rk2-small" style="text-align:center;margin-top:12px">Compre com moedas ganhas em missões, Torre, eventos e prêmios de temporada.</p>`}
  else{const grp=SHV==='1'?[['pk','📦 Pacotes'],['card','🃏 Cartas raras']]:[['fld','🏟️ Campos'],['skn','✨ Auras'],['rsk','🎨 Skins']];
   h=`<div class="shp-tabs">${[['1','🃏 Cartas'],['2','💰 Tesouros']].map(([k,n])=>`<button class="${SHV===k?'on':''}" data-k="shv" data-i="${k}">${n}</button>`).join('')}</div>`;
-  grp.forEach(([t,n])=>{h+=`<h3 style="color:#ffe9a8;font-family:Georgia,serif;margin:14px 2px 8px">${n}</h3><div class="shp-grid">`;
+  grp.forEach(([t,n])=>{if(!items.some(it=>it.t===t))return;h+=`<h3 style="color:#ffe9a8;font-family:Georgia,serif;margin:14px 2px 8px">${n}</h3><div class="shp-grid">`;
    items.forEach((it,i)=>{if(it.t!==t)return;const ow=own(it);let lab,cls='';
     if(it.t==='rsk'&&ow){const q=it.id.split(':');lab=(PF.rsk&&PF.rsk[q[0]]===+q[1])?'Equipada ✔':'Equipar';cls='got'}
     else if(it.t==='skn'&&ow){lab=PF.eq[CHR]===it.id?'Equipada ✔':'Equipar';cls='got'}
